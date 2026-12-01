@@ -39,6 +39,7 @@ The tests and the decoders share my understanding of what each byte means. If I 
 - Accuracy of any reading against another device
 - Finish code and size from the serial number: the layout is inferred from one ring
 - What most event log labels mean (see `notes/protocol.md`)
+- Any ring other than the Ring AIR, including Ultrahuman's newer Ring PRO. The app and tools list any ring whose Bluetooth name starts with `UH_`, so they may show a PRO, but whether it uses the same protocol is unknown
 
 Nothing automated covers Bluetooth or the screens.
 
