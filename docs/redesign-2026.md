@@ -137,12 +137,12 @@ Short and plain, in sentence case. The app's wording stays wherever it already w
 | No eyebrow text | Removed the app name above the Today greeting. Labels such as "Time asleep", "Lowest HR" and "Heart rate" sit under their numbers. Chart helper text sits under the chart. |
 | No handwritten type | Gochi Hand is gone. Hand-drawn strokes only. |
 | No white on amber or lime | #111 on both everywhere. The black "Experimental" tag on the amber block carries its own white text on black. |
-| Primary buttons ink | Use this ring, Measure, Start, Done and Back to About are ink with white text, and flip to white with black text on the black ground. |
+| Primary buttons ink, one per screen | Each screen has one filled ink button with white text (it flips to white with black text on the black ground): Use this ring or Allow Bluetooth when pairing, Sync on Today, Start or End session in Breathe, Done in a drawer. Every other action is a plain text button, visibly weaker. Never two filled buttons side by side. Labels stay on one line, and the primary takes the full width. |
 | Standard About | Added in the standard order. See the About entry under Ring. |
 | Start from the current app | Same four tabs, same order, same blocks in the same order, same sentences. Pairing keeps its list, sorting and tips. |
 | No coloured bar down an edge | None used. |
 | No thin outline on a rounded box | None used. The only outlined card is the 2px hard-shadow card, shown as D2 option O. |
-| Flow buttons pinned at the bottom | "Use this ring" and "Scan again" on every pairing screen, "Start" and "End session" in Breathe, "Done" in every drawer. They never move between screens. |
+| Primary action pinned, Back at the top left | Only the forward or primary action is pinned at the bottom, in the same place on every step: "Use this ring" on the pairing screens, "Start" and "End session" in Breathe, "Done" in every drawer. "Scan again" is a plain text button under it. Back is never a bottom button. It sits at the top left as a chevron and "Back", on the Privacy policy and Open-source licences drawers that open from About. The day arrows in the day drawer move through days, so they sit by the title, not at the top left. |
 | Reordering uses a drag handle | Nothing in Loophole is reordered today, so nothing is proposed. If tiles ever become orderable, use a drag handle. The grabber at the top of a drawer is for dragging the drawer, not for reordering. |
 | Details open in a drawer | Day detail, Breathe, Ring activity, Licences, the sleep explainer, About and Appearance become drawers over the current screen (D7). The battery sheet already is one. |
 | Every chart shown without a tap, a tap opens a drawer | All charts are drawn on Today's day drawer, Sleep and Trends. A tap on a Sleep or Trends chart opens a drawer with a bigger chart you can touch to read a point, the lowest, average and highest, and the days as a list (D8). |
@@ -159,24 +159,24 @@ Every screen has a PNG in light and dark. The file name is `prototype/screens/<i
 
 ### Pairing over Bluetooth
 
-Current: scan list with a button per row, a message if permission is refused. Proposed: the same flow with pinned buttons and short states.
+Current: scan list with a button per row, a message if permission is refused. Proposed: the same flow with one pinned primary button, a text "Scan again" under it, and short states.
 
 - **Bluetooth permission (`pair-permission`).** The system asks first. iPhone shows the app's own usage text. Android shows its nearby devices prompt.
 - **Looking for rings (`pair-scanning`).** The scan runs until a ring is chosen. The tips ("Not showing up?") stay on screen. D5.
 - **Rings found (`pair-found`).** Rings listed by signal, strongest first. Tap one to select it, then "Use this ring". Rings read "Ring ending 4F2A", so the full Bluetooth name, which holds the hardware address, is not on screen. D5, D6.
 - **No ring found (`pair-none`).** After about 20 seconds with no ring, the tips become a short numbered list under a heading with a short underline. D10. The 20 second figure is a proposal, since the app today scans without a time limit.
-- **Permission refused (`pair-denied`).** The app's message, plus an "Allow Bluetooth" button. The button is new and only re-asks, so it needs no new package: `permission_handler` is already a dependency.
+- **Permission refused (`pair-denied`).** The app's message, and "Allow Bluetooth" as the pinned primary. The button is new and only re-asks, so it needs no new package: `permission_handler` is already a dependency.
 - **Connecting (`pair-connecting`).** The ring is chosen. Both buttons wait.
 - **First sync (`first-sync`).** Today, empty, with a spinner and a notice: the first sync reads everything the ring still holds and can take a few minutes. The ring reports no progress count today, so none is drawn.
 
 ### Today
 
-- **Today (`today`).** The same order as now. The greeting and the link chip, then the recovery block in amber (the one big stat), four tiles with no container, the live heart rate dial with Measure and Stop, the battery ring, Breathwork and Sync, and "Last reading". Tap the recovery gauge to open Sleep, a tile for the day drawer, the battery for its drawer, or the small info button for the recovery explainer. Sync and Measure work in the prototype. D4, D9, D15.
+- **Today (`today`).** The same order as now. The greeting and the link chip, then the recovery block in amber (the one big stat), four tiles with no container, the live heart rate dial with Measure and Stop as a text button, the battery ring, Sync as the one primary button with Breathwork under it as a text button, and "Last reading". Tap the recovery gauge to open Sleep, a tile for the day drawer, the battery for its drawer, or the small info button for the recovery explainer. Sync and Measure work in the prototype. D4, D9, D15.
 - **Learning the baseline (`today-learning`).** A three-segment progress bar, "One more night to go." and a short underline until three nights are recorded. The score is still shown, as now. D10.
 - **No data yet (`today-empty`).** A new ring. Tiles show a dash, never a zero, and no chart. D10.
 - **Syncing (`today-syncing`).** A spinner and a disabled Sync button, as now.
 - **Live heart rate (`today-live`).** Measure is running and the dial marker follows. Critical battery mode may block it and the app says so.
-- **Lost connection (`today-lost`).** The chip says Connecting, the app's message shows in an alert block, the battery ring waits, and Measure, Breathwork and Sync are off. The app retries by itself. Stored readings stay visible. D4.
+- **Lost connection (`today-lost`).** The chip says Connecting, the app's message shows in an alert block, the battery ring waits, and Measure, Sync and Breathwork are off. The app retries by itself. Stored readings stay visible. D4.
 - **Sync failed (`today-failed`).** The app's own "Sync failed (timeout)." line, named by type only, with no ring name.
 - **Recovery (`recovery-info`).** A drawer from the info button: it is experimental, it needs three nights, and it is not for health decisions. D9.
 - **Day detail (`day`, `day-empty`).** The full page becomes a tall drawer. Arrows step through days. Charts are all drawn, and touching one reads a value. D7, D8.
@@ -233,7 +233,7 @@ Each is labelled on the screen it affects. My recommendation is first, and what 
 2. **Card style (D2).** No container, with a fill only for the primary stat, an alert and a sheet. Otherwise a filled block, or the white card with a 2px outline and hard shadow.
 3. **Light and dark (D3).** Ship both, follow the phone, add an Appearance row. Otherwise stay dark only.
 4. **One accent for every metric (D4).** Drop the five metric colours and the red, yellow, green score. Icons and words tell metrics apart. Otherwise keep a colour per metric inside the palette, which breaks the one-accent rule.
-5. **Pairing buttons (D5).** Tap a ring to select it, then a pinned "Use this ring". Otherwise keep a button on each row.
+5. **Pairing buttons (D5).** Tap a ring to select it, then a pinned "Use this ring" with "Scan again" as a text button under it. Otherwise keep a button on each row.
 6. **Ring name on screen (D6).** Show "Ring ending 4F2A" and keep the full Bluetooth name off screen. Otherwise show the full name, as now, which helps tell your ring from a neighbour's but puts a hardware address on screen.
 7. **Drawers (D7).** Day detail, Breathe, Ring activity, Licences and the sleep explainer open as drawers. Breathe is a tall one. Otherwise keep them as pages, which breaks the drawer rule.
 8. **Chart drawer contents (D8).** A big chart you can touch to read, the lowest, average and highest, and a day list. Otherwise only a bigger chart.
