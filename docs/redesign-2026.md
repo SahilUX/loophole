@@ -1,6 +1,6 @@
 # Loophole redesign, 2026
 
-Status: proposed for Sahil's review, 3 December 2026.
+Status: proposed for Sahil's review, 3 December 2026. Revised 4 December 2026 after his round 3 rules (no eyebrow text, no handwritten type, no white on amber or lime, ink primary buttons, a standard About).
 
 This brings Loophole into Sahil's brand, direction H, the same system as sahilsaleem.com. Loophole's accent is amber. It keeps every screen and interaction the app has today, and changes how they look.
 
@@ -39,7 +39,7 @@ The redesign changes none of this behaviour. Where a screen moves into a drawer,
 
 ### Accent: amber
 
-Loophole's accent is **amber `#FFB000`**. The approved Loophole icon already carries it: a black tile, a white open ring and one amber dot. The app takes that dot and makes it the one accent for fills, selected states, the main button and the highlighted mark on a chart. Black text goes on amber (10.31:1). Amber is never text on white (1.83:1).
+Loophole's accent is **amber `#FFB000`**. The approved Loophole icon already carries it: a black tile, a white open ring and one amber dot. The app takes that dot and makes it the one accent for the primary stat block, selected states, the tab marker, the icon chips and the highlighted mark on a chart. #111 text goes on amber (10.31:1). White text never goes on amber or lime (1.83:1 on amber, 1.45:1 on lime), and amber is never text on white. Primary buttons are not amber: they are ink, with white text.
 
 Why not another colour? Lime and pink are the brand's "status" and "authorship" colours elsewhere. Cobalt carries the family's links. Only amber is already in the icon. It is also warm against the black tile, which suits a ring you wear. Meterkat and the Blip CLI also use amber. Loophole's tile is black, so the three icons stay apart. This is decision D1.
 
@@ -48,19 +48,22 @@ Why not another colour? Lime and pink are the brand's "status" and "authorship" 
 | Colour | Hex | Job in Loophole |
 | --- | --- | --- |
 | White | `#FFFFFF` | Light ground. Pure white, never cream or off-white. |
-| Black | `#111111` | Dark ground, light-mode text, chart lines. |
-| Amber | `#FFB000` | The accent: primary stat block, main button, selected state, tab indicator, highlighted chart mark. |
-| Lime | `#C6E33A` | The "Connected" chip only. Black text on it. |
+| Black | `#111111` | Dark ground, light-mode text, chart lines, and the primary button (white text on it; on the black ground the button flips to white with black text). |
+| Amber | `#FFB000` | The accent: primary stat block, selected state, tab marker, icon chips, highlighted chart mark. #111 on top, never white. |
+| Lime | `#C6E33A` | The "Connected" chip only. #111 text on it, never white. |
 | Cobalt | `#1F35C9` | Links and focus on white. On black the focus ring is lime. Also the review labels (D1, D2 ...) in the prototype. |
-| Pink | `#FF2E88` | The ring and the "made by Sahil" stamp in About only. Never a warning colour. |
+| Pink | `#FF2E88` | Small hand-drawn marks only: the ring round the name in About. Never a fill behind text, never a warning colour. |
 
 Neutral greys support readability: secondary text `#555555` on white and `#BDBDBD` on black, and a quiet fill `#F0F0F0` or `#1E1E1E` used only if D2 picks filled blocks. The error colour is `#C8102E` on white and `#FF6B7D` on black, always with an icon and words. Meaning never rests on colour alone.
 
 | Pair | Ratio | Decision |
 | --- | --- | --- |
 | Black on white | 18.88:1 | Body and display text |
-| Black on amber | 10.31:1 | Buttons, hero block, tab pill, tag |
-| White on amber | 1.83:1 | Rejected |
+| Black on amber | 10.31:1 | Hero block, tab pill, selected rows, chips |
+| White on `#111111` | 18.88:1 | Primary button, light mode |
+| `#111111` on white | 18.88:1 | Primary button, dark mode (it flips) |
+| White on amber | 1.83:1 | Rejected, never used |
+| White on lime | 1.45:1 | Rejected, never used |
 | Amber on black | 10.31:1 | Amber marks and the selected tab icon in dark mode |
 | Amber on white | 1.83:1 | Never text. Fills only, with black on top |
 | `#555555` on white | 7.46:1 | Secondary text |
@@ -79,8 +82,9 @@ These are WCAG relative-luminance ratios for solid colours. They do not cover ph
 
 - **Archivo 900 at width 62%** for headings and the big numbers (recovery, heart rate, steps). Set the font's width axis. Never stretch a regular font.
 - **Archivo regular** for everything you read.
-- **Gochi Hand** for one small handwritten note on a few empty and first-run screens. Never on a reading, a chart or an error.
-- The app has no internet permission in a release build, so the fonts must be bundled as files in the app, with their licences added to the Licences list. No runtime download. Archivo and Gochi Hand are both open fonts (SIL OFL), which I have not rechecked against the files that would be bundled.
+- **No handwritten typeface.** Words are always Archivo. Hand-drawn character comes only from strokes drawn as SVG: an underline, a scribble, a ring.
+- **No eyebrow text.** No small label sits above a heading or a section. A heading stands alone. A label that carries real information sits under the number it describes ("Time asleep" under 7 h 12 min) or in the heading.
+- The app has no internet permission in a release build, so the fonts must be bundled as files in the app, with their licences added to the Licences list. No runtime download. Archivo is an open font (SIL OFL), which I have not rechecked against the file that would be bundled. Only Archivo is bundled. The "S." in the approved icon is part of the icon artwork, not text, and needs no font.
 
 | Role | Size |
 | --- | --- |
@@ -90,7 +94,6 @@ These are WCAG relative-luminance ratios for solid colours. They do not cover ph
 | Row title, Archivo 700 | 17 |
 | Body | 17 |
 | Meta | 14 |
-| Hand note | 21 |
 
 Sizes are sp and follow the phone's text setting. At the largest sizes stack labels and let blocks grow. The small monospace capital labels the app uses today ("RESTING HR", "TODAY") become sentence-case Archivo (D12).
 
@@ -108,16 +111,16 @@ The Cards screen in the prototype shows the same tiles three ways: no container 
 
 ### Marks and notes
 
-- The approved icon, unchanged, on the home screen, on the pairing and About screens.
+- The approved icon, unchanged, on the home screen and on the pairing and About screens.
 - The app's own ring glyph (the open ring and dot from the icon, without the "S.") on the Ring tab and as a small chip.
 - One tag shape, a luggage tag with a punched hole, for "Experimental" on recovery and "Alpha" in About. It is filled, with no outline.
-- About only: the hand-drawn colour line, a pink ring round the word Loophole, and a "made by Sahil" stamp. These are stand-ins for Sahil's own drawings.
+- Hand-drawn strokes instead of handwriting: a short underline under the heading on a few empty and first-run states (Learning the baseline, No data yet, No nights yet, No ring found), and in About the colour line under the maker's name and a pink ring round Loophole. They are stand-ins for Sahil's own drawings.
 - No donation link, no payment link and no sponsor link anywhere in the app.
 - Ultrahuman's name appears only as plain text where the app already says it ("Close the Ultrahuman app first", "Not affiliated with or endorsed by Ultrahuman"). No Ultrahuman logo, colour or ring photo is used.
 
 ### Motion
 
-The existing 11 second breathing circle stays, and stops moving under Reduce Motion (the words change instead). The sync arrow spins while syncing. The connecting chip pulses. The sheet slides up in 300 ms. Nothing else moves, and nothing loops on a screen with readings.
+The existing 11 second breathing circle stays, and stops moving under Reduce Motion (the words change instead). The sync arrow spins while syncing. The hand-drawn strokes are still. The connecting chip pulses. The sheet slides up in 300 ms. Nothing else moves, and nothing loops on a screen with readings.
 
 ### Light and dark
 
@@ -131,6 +134,11 @@ Short and plain, in sentence case. The app's wording stays wherever it already w
 
 | Rule | How |
 | --- | --- |
+| No eyebrow text | Removed the app name above the Today greeting. Labels such as "Time asleep", "Lowest HR" and "Heart rate" sit under their numbers. Chart helper text sits under the chart. |
+| No handwritten type | Gochi Hand is gone. Hand-drawn strokes only. |
+| No white on amber or lime | #111 on both everywhere. The black "Experimental" tag on the amber block carries its own white text on black. |
+| Primary buttons ink | Use this ring, Measure, Start, Done and Back to About are ink with white text, and flip to white with black text on the black ground. |
+| Standard About | Added in the standard order. See the About entry under Ring. |
 | Start from the current app | Same four tabs, same order, same blocks in the same order, same sentences. Pairing keeps its list, sorting and tips. |
 | No coloured bar down an edge | None used. |
 | No thin outline on a rounded box | None used. The only outlined card is the 2px hard-shadow card, shown as D2 option O. |
@@ -141,7 +149,7 @@ Short and plain, in sentence case. The app's wording stays wherever it already w
 
 ## Screens
 
-Every screen has a PNG in light and dark. The file name is `prototype/screens/<id>-<device>-<theme>.png`, where device is `iphone`, `android` or `ipad`, and theme is `light` or `dark`. A screen drawn on both phones has two sets. There are 45 screens and 102 images.
+Every screen has a PNG in light and dark. The file name is `prototype/screens/<id>-<device>-<theme>.png`, where device is `iphone`, `android` or `ipad`, and theme is `light` or `dark`. A screen drawn on both phones has two sets. There are 46 screens and 104 images.
 
 ### Foundations
 
@@ -156,15 +164,15 @@ Current: scan list with a button per row, a message if permission is refused. Pr
 - **Bluetooth permission (`pair-permission`).** The system asks first. iPhone shows the app's own usage text. Android shows its nearby devices prompt.
 - **Looking for rings (`pair-scanning`).** The scan runs until a ring is chosen. The tips ("Not showing up?") stay on screen. D5.
 - **Rings found (`pair-found`).** Rings listed by signal, strongest first. Tap one to select it, then "Use this ring". Rings read "Ring ending 4F2A", so the full Bluetooth name, which holds the hardware address, is not on screen. D5, D6.
-- **No ring found (`pair-none`).** After about 20 seconds with no ring, the tips become a short numbered list and one handwritten note. D10. The 20 second figure is a proposal, since the app today scans without a time limit.
+- **No ring found (`pair-none`).** After about 20 seconds with no ring, the tips become a short numbered list under a heading with a short underline. D10. The 20 second figure is a proposal, since the app today scans without a time limit.
 - **Permission refused (`pair-denied`).** The app's message, plus an "Allow Bluetooth" button. The button is new and only re-asks, so it needs no new package: `permission_handler` is already a dependency.
 - **Connecting (`pair-connecting`).** The ring is chosen. Both buttons wait.
 - **First sync (`first-sync`).** Today, empty, with a spinner and a notice: the first sync reads everything the ring still holds and can take a few minutes. The ring reports no progress count today, so none is drawn.
 
 ### Today
 
-- **Today (`today`).** The same order as now. A header with the app icon and greeting, the link chip, then the recovery block in amber (the one big stat), four tiles with no container, the live heart rate dial with Measure and Stop, the battery ring, Breathwork and Sync, and "Last reading". Tap the recovery gauge to open Sleep, a tile for the day drawer, the battery for its drawer, or the small info button for the recovery explainer. Sync and Measure work in the prototype. D4, D9, D15.
-- **Learning the baseline (`today-learning`).** A three-segment progress bar and one hand note until three nights are recorded. The score is still shown, as now. D10.
+- **Today (`today`).** The same order as now. The greeting and the link chip, then the recovery block in amber (the one big stat), four tiles with no container, the live heart rate dial with Measure and Stop, the battery ring, Breathwork and Sync, and "Last reading". Tap the recovery gauge to open Sleep, a tile for the day drawer, the battery for its drawer, or the small info button for the recovery explainer. Sync and Measure work in the prototype. D4, D9, D15.
+- **Learning the baseline (`today-learning`).** A three-segment progress bar, "One more night to go." and a short underline until three nights are recorded. The score is still shown, as now. D10.
 - **No data yet (`today-empty`).** A new ring. Tiles show a dash, never a zero, and no chart. D10.
 - **Syncing (`today-syncing`).** A spinner and a disabled Sync button, as now.
 - **Live heart rate (`today-live`).** Measure is running and the dial marker follows. Critical battery mode may block it and the app says so.
@@ -177,8 +185,8 @@ Current: scan list with a button per row, a message if permission is refused. Pr
 
 ### Sleep
 
-- **Sleep (`sleep`).** The night picker keeps its arrows. Time asleep is the amber stat with the still and restless timeline inside it. Four numbers sit below with their "vs usual" lines. Two overnight charts, the recent nights bar chart (tap a bar to open that night, as now) and the footnote follow. D1, D8.
-- **No nights yet (`sleep-empty`).** The same four steps, one hand note. D10.
+- **Sleep (`sleep`).** The night picker keeps its arrows. The amber stat shows the duration with "Time asleep" under it, and the still and restless timeline inside it. Four numbers sit below, each with its label under it and its "vs usual" line. Two overnight charts, the recent nights bar chart (tap a bar to open that night, as now) and the footnote follow. D1, D8.
+- **No nights yet (`sleep-empty`).** The same four steps and a short underline. D10.
 - **Overnight chart (`sleep-chart`).** Tap a chart and a drawer opens. Touch to read a point. Lowest, average and highest. The dashed "usual" line is explained. D8.
 - **All nights (`sleep-nights`).** The recent nights as a list. Tap one to open it.
 - **How sleep is estimated (`sleep-how`).** The footnote's full words as a drawer. D7.
@@ -186,17 +194,18 @@ Current: scan list with a button per row, a message if permission is refused. Pr
 ### Trends
 
 - **Trends, 7 days and 30 days (`trends`, `trends-30`).** Every chart is drawn, with a tap target to open it. The 7 d and 30 d switch works. D4, D8.
-- **No nights yet (`trends-empty`).** The app's sentence, the steps chart (which needs no nights), one hand note. D10.
+- **No nights yet (`trends-empty`).** The app's sentence, the steps chart (which needs no nights), a short underline. D10.
 - **Trend detail (`trend-chart`).** One drawer for every trend chart. D8.
 
 ### Ring
 
-- **Ring (`ring`, `ring-lost`).** Same order as now. On iPhone the Android-only rows (Health Connect, background running, widget) are left out, as in the code. Added rows: Appearance and About. D3, D11.
+- **Ring (`ring`, `ring-lost`).** Same order as now. On iPhone the Android-only rows (Health Connect, background running, widget) are left out, as in the code. Added rows: Appearance and "About Loophole". The Ring tab is Loophole's settings, since the app has no separate Settings screen. D3, D11.
 - **Forget this ring (`ring-forget`).** The system dialog with the app's own words.
 - **Ring activity (`activity`).** The page becomes a drawer. Simple and All keep working. D7.
 - **Appearance (`appearance`).** System, Light or Dark. It applies at once. D3.
-- **About (`about`).** The icon, the name with a pink ring, an "Alpha" tag, one line about what Loophole is, the hand-drawn line, the stamp, the version, the not-affiliated line, where your data goes, Licences, and the source address as plain text. The address is text, not a link, because opening a link needs a new package and the README's "Where your data goes" would need updating. D10, D11.
-- **Licences (`licences`).** Flutter's page becomes a drawer from About. D7.
+- **About (`about`).** The standard About, in the standard order: the icon and the name (with a pink ring round it), the version and build with an "Alpha" tag, one plain sentence ("Use your Ring AIR without the vendor app or an account."), "Made by Sahil Saleem" linking to https://sahilsaleem.com with the colour line under it, Privacy policy, Send feedback, Open-source licences, and GitHub with the mark and a ↗ (the repo is public). A small line says it is not affiliated with Ultrahuman and not a medical device. There is no Ziina link: that is for Suede Cam and Meterkat only, and never in an iOS build. Opening the website, GitHub or the mail app needs a link opener the app does not have today. D10, D11, D17, D18.
+- **Privacy policy (`privacy`).** The policy as a drawer from About, so it reads with no internet. It restates the README's "Where your data goes" in five short sections. The wording is for Sahil to approve. D18.
+- **Open-source licences (`licences`).** Flutter's licence page becomes a drawer from About. It lists Archivo too, once added. D7.
 
 ### Android widget
 
@@ -220,7 +229,7 @@ Where the brand and the platform clash, the platform wins:
 
 Each is labelled on the screen it affects. My recommendation is first, and what the other choice means follows.
 
-1. **Accent colour (D1).** Amber `#FFB000`, because it is the dot in the approved icon and passes on both grounds. Otherwise lime, pink or cobalt, which are used elsewhere in the family.
+1. **Accent colour (D1).** Amber `#FFB000` with #111 on it, because it is the dot in the approved icon and passes on both grounds. Primary buttons are ink. Otherwise lime, pink or cobalt, which are used elsewhere in the family.
 2. **Card style (D2).** No container, with a fill only for the primary stat, an alert and a sheet. Otherwise a filled block, or the white card with a 2px outline and hard shadow.
 3. **Light and dark (D3).** Ship both, follow the phone, add an Appearance row. Otherwise stay dark only.
 4. **One accent for every metric (D4).** Drop the five metric colours and the red, yellow, green score. Icons and words tell metrics apart. Otherwise keep a colour per metric inside the palette, which breaks the one-accent rule.
@@ -229,21 +238,23 @@ Each is labelled on the screen it affects. My recommendation is first, and what 
 7. **Drawers (D7).** Day detail, Breathe, Ring activity, Licences and the sleep explainer open as drawers. Breathe is a tall one. Otherwise keep them as pages, which breaks the drawer rule.
 8. **Chart drawer contents (D8).** A big chart you can touch to read, the lowest, average and highest, and a day list. Otherwise only a bigger chart.
 9. **Recovery (D9).** Keep it as the first block, with an "Experimental" tag and an info button. Otherwise move it lower until a real night has checked it, and lead with sleep and heart rate.
-10. **Handwriting and marks (D10).** Gochi Hand notes only on empty and first-run states. The pink ring, line and stamp only in About. Otherwise none at all.
-11. **About (D11).** A new About drawer, with Licences moving into it. Otherwise keep a bare Licences row.
+10. **Hand-drawn marks (D10).** No handwritten type anywhere. A few hand-drawn strokes (an underline on empty states, the colour line and a pink ring in About). Otherwise none at all.
+11. **About (D11).** The standard About as a drawer, opened from an "About Loophole" row on the Ring tab, with Licences moving into it. Otherwise add a Settings tab or a gear and put About there, which is more change for no extra content.
 12. **Type (D12).** Sentence-case Archivo in place of the monospace capitals. Otherwise keep capitals as a label style.
 13. **Android icon (D13).** The approved icon as is on iPhone. On Android, adaptive layers with the "S." moved inside the safe area, and a one-colour themed icon without it. Otherwise ship the tile as is and let Android crop the "S." off. The artwork is approved. Only this placement is open.
 14. **Android widget (D14).** Black with an amber number. Otherwise amber with black text.
 15. **Battery time (D15).** Over 48 hours say "3 d 20 h left". Otherwise "92 h 10 min left", as now.
 16. **iPad (D16).** Two columns and centred sheets. Otherwise leave the phone layout stretched.
+17. **Opening links (D17).** Add `url_launcher` so the website, GitHub and the mail app can open, and add a line to the README's "Where your data goes" (the app still makes no network call itself, and a release build still needs no internet permission). Otherwise show the addresses as plain text to copy, and nothing in About is a link.
+18. **Privacy policy and feedback (D18).** The policy shows inside the app as a drawer, in the README's words, and Send feedback opens a mail message to an address Sahil supplies. No address is drawn, and never a phone number. Otherwise host the policy at a web address Sahil supplies and open it as a link.
 
 ## What does not change
 
 - The ring protocol, the list of commands the app may send (`is_allowed` in `protocol.dart`, mirrored in `protocol.py`), the decoders and every analysis function. This is a screens-only change.
 - Permissions. The app still asks for no internet or location permission in a release build, and no backup of its data. The redesign adds none.
-- The README's "Where your data goes". The one possible change: bundling two font files means the Licences list grows. The README's third-party licences paragraph should name them then.
-- No new package is proposed. Appearance needs one saved setting, and `shared_preferences` is already a dependency.
-- No new network call, no link opener, no account, no sign-in.
+- The README's "Where your data goes". The possible changes: bundling Archivo means the Licences list grows, and a link opener (D17) needs a line about hand-off to the browser or mail app. The README's third-party licences paragraph should name them then.
+- One new package is proposed, `url_launcher`, for the links in About (D17). It is a dependency, so it needs the stated reason and the README line. Appearance needs one saved setting, and `shared_preferences` is already a dependency.
+- No network call, no account, no sign-in. A tap on a link hands off to the browser or mail app. The app itself sends nothing.
 
 ## If agreed: phases and effort
 
@@ -255,10 +266,10 @@ Estimates are agent-hours of active work, not calendar time, and exclude Sahil's
 | 1. Foundations | Tokens, light and dark themes, bundled fonts and licences, the shared blocks, chips, tag, buttons and drawers, the app icon files. | 8 to 12 |
 | 2. Pairing and Today | Pairing states, Today with all its states, the drawers for day, battery, Breathe and recovery. | 14 to 20 |
 | 3. Sleep and Trends | Both screens, the chart drawer, the night list, the empty states. | 10 to 14 |
-| 4. Ring, About, widget | Ring tab, Appearance, About, Licences, the Android widget picture. | 8 to 12 |
+| 4. Ring, About, widget | Ring tab, Appearance, About, Privacy policy, Licences, links, the Android widget picture. | 10 to 14 |
 | 5. iPad and icons | Two-column layout, centred sheets, Android adaptive and themed icon, iOS icon set. | 6 to 10 |
 | 6. Checks | `flutter test` and `flutter analyze`, large text, both themes, Reduce Motion, TalkBack and VoiceOver, then Sahil on his phone and ring. | 8 to 12 |
-| Total | | 55 to 82 |
+| Total | | 57 to 84 |
 
 Only Sahil's run on a ring and a phone makes any of it "tested". Until then the README keeps saying the app has not run on a phone or a ring.
 
