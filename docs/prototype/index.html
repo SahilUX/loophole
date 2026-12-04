@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-cards="flat"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><title>Loophole redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>/* Loophole redesign prototype. Direction H tokens. Design only, invented data. */
+:root{color-scheme:light;--ground:#fff;--ink:#111;--muted:#555;--block:#f0f0f0;--block2:#e4e4e4;--amber:#ffb000;--amber-tint:#fff0c2;--amber-tint2:#ffe29a;--lime:#c6e33a;--cobalt:#1f35c9;--pink:#ff2e88;--danger:#c8102e;--track:rgba(17,17,17,.16);--shadow-hard:8px 8px 0 #111;--focus:#1f35c9;--scrim:rgba(17,17,17,.5);--dtag:#1f35c9;--dtag-ink:#fff;--bar-h:56px}
+[data-theme=dark]{color-scheme:dark;--ground:#111;--ink:#fff;--muted:#bdbdbd;--block:#1e1e1e;--block2:#2c2c2c;--amber-tint:#4a3500;--amber-tint2:#5c4300;--danger:#ff6b7d;--shadow-hard:8px 8px 0 #000;--focus:#c6e33a;--scrim:rgba(0,0,0,.62);--dtag:#c6e33a;--dtag-ink:#111}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--ground);color:var(--ink)}
+body{font-family:Archivo,system-ui,sans-serif;font-size:17px;line-height:1.4;font-weight:500;min-height:100vh}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;background:none;border:0;padding:0;text-align:inherit}
+button:focus-visible,a:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+a{color:var(--cobalt);text-underline-offset:3px}[data-theme=dark] a{color:#fff}
+.disp,.h1,.h2,.num{font-family:Archivo,Impact,sans-serif;font-weight:900;font-stretch:62%;font-variation-settings:"wdth" 62,"wght" 900;letter-spacing:-.02em;line-height:.95;font-variant-numeric:tabular-nums}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- review chrome (outside the app) ---------- */
+.bar{position:sticky;top:0;z-index:50;height:var(--bar-h);display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--ground)}
+.bar .t{font:900 20px/1 Archivo;font-stretch:62%;font-variation-settings:"wdth" 62;letter-spacing:-.02em;margin-right:auto;white-space:nowrap;padding-left:4px}
+.cbtn{min-height:44px;min-width:44px;padding:0 12px;border-radius:999px;background:var(--block);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:15px;color:var(--ink)}
+.cbtn.on{background:var(--ink);color:var(--ground)}
+.bar select{min-height:44px;border:0;border-radius:999px;background:var(--block);padding:0 8px;font-weight:700;font-size:15px;max-width:104px;appearance:none;-webkit-appearance:none;text-align:center;color:var(--ink)}
+.stage{padding:8px 0 40px;display:flex;flex-direction:column;align-items:center}
+.caption{max-width:390px;width:100%;padding:12px 16px 0;font-size:14px;color:var(--muted)}
+.caption b{color:var(--ink)}
+.caption .ds{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.devwrap{transform-origin:top center}
+.device{position:relative;margin:0 auto}
+.device.bezel{padding:13px;background:#0b0b0b;box-shadow:0 0 0 3px #3a3a3a}
+.device.bezel.ios{border-radius:68px}.device.bezel.android{border-radius:46px;padding:11px}.device.bezel.ipad{border-radius:44px;padding:16px}
+.island{position:absolute;z-index:40;top:24px;left:50%;width:118px;height:34px;margin-left:-59px;border-radius:20px;background:#000}
+.punch{position:absolute;z-index:40;top:22px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#000}
+.small .device.bezel{padding:0;background:none;box-shadow:none;border-radius:0}.small .island,.small .punch{display:none}
+
+/* ---------- screen ---------- */
+.screen{position:relative;display:flex;flex-direction:column;width:390px;height:844px;overflow:hidden;background:var(--ground);color:var(--ink)}
+.screen.ios{border-radius:54px}.screen.android{border-radius:34px}.screen.ipad{width:820px;height:1180px;border-radius:30px}
+.small .screen{width:100%;height:calc(100dvh - var(--bar-h));border-radius:0}
+.small .sb,.small .home{display:none}
+.export .screen{border-radius:0}
+.export.auto .screen{height:auto;min-height:844px}.export.auto .screen.ipad{min-height:1180px}
+.export.auto .view{overflow:visible;flex:none}
+.sb{flex:none;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0 34px;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.android .sb{height:36px;padding:0 20px 0 24px;font-size:14px;font-weight:600}
+.ipad .sb{height:30px;padding:0 24px;font-size:14px}
+.sb .r{display:flex;gap:6px;align-items:center}
+.view{flex:1;overflow:auto;overscroll-behavior:contain;padding:8px 16px 28px;scrollbar-width:none;position:relative}
+.view::-webkit-scrollbar{display:none}
+.ipad .view{padding:12px 28px 36px}
+.home{position:absolute;left:50%;bottom:8px;width:136px;height:5px;margin-left:-68px;border-radius:3px;background:var(--ink);opacity:.9;z-index:30;pointer-events:none}
+.android .home{width:108px;height:4px;margin-left:-54px;bottom:8px}
+
+/* ---------- type ---------- */
+.h1{font-size:36px}.h2{font-size:26px;margin:0}.h3{font-size:20px;font-weight:800;font-stretch:85%;font-variation-settings:"wdth" 85,"wght" 800;letter-spacing:-.01em;margin:0}
+.meta{font-size:14px;color:var(--muted);line-height:1.4}
+.small-t{font-size:13px}
+.lab{font-size:14px;font-weight:600}
+.num.xl{font-size:92px}.num.l{font-size:44px}.num.m{font-size:34px}.num.s{font-size:26px}
+.unit{font:500 14px Archivo;letter-spacing:0;color:var(--muted);margin-left:4px;font-stretch:100%;font-variation-settings:normal}
+.amber .unit,.amber .meta{color:#111}
+.shd{display:flex;align-items:center;gap:8px;margin:24px 4px 12px}
+.shd .h2{flex:1}
+
+/* ---------- containers ----------
+   Default (flat): no container. Spacing and type group things. A fill is kept only for a primary stat (.amber), an alert (.msg) and sheets.
+   Block and outline are the two alternatives for decision D2. */
+:root{--gap:28px}
+[data-cards=block]{--gap:12px}[data-cards=outline]{--gap:20px}
+.blk{position:relative;display:block;width:100%;color:var(--ink);border:0;background:none;padding:0;border-radius:0;text-align:left}
+button.blk{cursor:pointer;border-radius:14px}
+button.blk:active,.item:active{opacity:.65}
+.blk.amber{background:var(--amber);color:#111;border-radius:22px;padding:16px}
+[data-cards=block] .blk:not(.amber){background:var(--block);border-radius:22px;padding:16px}
+[data-cards=outline] .blk{background:var(--ground);border:2px solid var(--ink);border-radius:22px;padding:16px;box-shadow:var(--shadow-hard)}
+[data-cards=outline] .blk.amber{background:var(--amber)}
+[data-cards=outline] .view{padding-right:26px;padding-bottom:40px}
+[data-cards=outline] .sheet .body{padding-right:28px}
+[data-cards=flat] .blk:not(.amber){padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0}
+[data-cards=flat] button.blk:not(.amber){border-radius:14px}
+html[data-cards] .force-flat .blk:not(.amber){padding:0!important;background:none!important;border:0!important;box-shadow:none!important}
+html[data-cards] .force-block .blk:not(.amber){background:var(--block)!important;border:0!important;border-radius:22px!important;padding:16px!important;box-shadow:none!important}
+html[data-cards] .force-outline .blk{background:var(--ground)!important;border:2px solid var(--ink)!important;border-radius:22px!important;padding:16px!important;box-shadow:var(--shadow-hard)!important;color:var(--ink)}
+html[data-cards] .force-outline .blk.amber{background:var(--amber)!important;color:#111}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap) 24px}
+[data-cards=block] .grid2{gap:12px}
+.stack{display:flex;flex-direction:column;gap:var(--gap)}
+.row{display:flex;align-items:center;gap:12px}
+.row.between{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.ipad .two{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+.ipad .two>.col{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 22px;border-radius:999px;background:var(--ink);color:var(--ground);font-weight:800;font-size:17px;border:0;width:100%}
+.btn.sec{background:var(--block);color:var(--ink)}
+.btn.sm{min-height:48px;width:auto;font-size:16px}
+.btn[disabled],.btn.dis{background:var(--block2);color:var(--muted);cursor:not-allowed}
+.btn.danger{background:var(--block);color:var(--danger)}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;font-weight:700;font-size:14px;background:var(--block);color:var(--ink)}
+.pill.lime{background:var(--lime);color:#111}.pill.amber{background:var(--amber);color:#111}
+.chip{width:38px;height:38px;border-radius:50%;background:var(--amber);color:#111;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ic{flex:none;display:block}
+.seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--block)}
+.seg button{flex:1;min-height:44px;border-radius:999px;font-weight:700;font-size:15px;text-align:center;padding:0 10px}
+.seg button.on{background:var(--ink);color:var(--ground)}
+.ios .seg{border-radius:12px}.ios .seg button{border-radius:9px}
+.sw{position:relative;flex:none;width:52px;height:32px;border-radius:16px;background:var(--block2);transition:background .2s}
+.sw i{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s;display:flex;align-items:center;justify-content:center;color:#fff}
+.sw.on{background:var(--amber)}.sw.on i{transform:translateX(20px);background:#111}
+.ios .sw{width:51px;height:31px}.ios .sw i{top:2px;left:2px;width:27px;height:27px;background:#fff;color:transparent}.ios .sw.on i{background:#fff;transform:translateX(20px)}
+.sw .ic{width:14px;height:14px}
+.state{font-size:13px;font-weight:700;color:var(--muted);min-width:24px;text-align:right}
+.tag{position:relative;display:inline-flex;align-items:center;min-height:30px;padding:0 14px 0 26px;border-radius:6px 999px 999px 6px;background:var(--amber);color:#111;font-weight:800;font-size:14px;transform:rotate(-2deg)}
+.tag:before{content:"";position:absolute;left:9px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--ground)}
+.amber .tag{background:#111;color:#fff}.amber .tag:before{background:var(--amber)}
+.msg{display:flex;gap:10px;align-items:flex-start;padding:14px;border-radius:16px;background:var(--block2);font-size:15px}
+.msg .ic{margin-top:1px}
+.msg.err{color:var(--ink)}.msg.err .ic{color:var(--danger)}
+.errt{color:var(--danger);font-weight:700}
+
+/* ---------- tab bars ---------- */
+.tabs{flex:none;display:flex;background:var(--ground);padding:6px 8px 0}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--muted);min-height:56px;padding:4px 0}
+.tabs .ti{display:flex;align-items:center;justify-content:center;width:64px;height:32px;border-radius:16px}
+.tabs button.on{color:var(--ink)}
+.android .tabs{padding-bottom:20px;height:92px;align-items:flex-start;padding-top:12px}
+.android .tabs button.on .ti{background:var(--amber);color:#111}
+.ios .tabs{padding-bottom:30px;height:90px;padding-top:6px}
+.ios .tabs .ti{width:40px;height:30px;border-radius:0}
+.ios .tabs button{font-size:10px;gap:2px;font-weight:600}
+.ios .tabs button.on{color:var(--ink)}
+[data-theme=dark] .ios .tabs button.on{color:var(--amber)}
+.ios .tabs button.on:after{content:"";width:18px;height:4px;border-radius:2px;background:var(--amber);margin-top:1px}
+.ios .tabs button:not(.on):after{content:"";height:5px}
+.ipad .tabs{padding-bottom:20px;height:84px}
+
+/* ---------- pinned flow bar ---------- */
+.pin{flex:none;padding:12px 16px 34px;background:var(--ground);display:flex;flex-direction:column;gap:8px}
+.android .pin{padding-bottom:28px}
+.ipad .pin{padding:14px 28px 30px}
+
+/* ---------- sheets and dialogs ---------- */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:20;border:0;width:100%;cursor:default}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:25;max-height:90%;display:flex;flex-direction:column;background:var(--ground);border-radius:34px 34px 0 0;animation:up .3s ease-out}
+.android .sheet{border-radius:28px 28px 0 0}
+.sheet.tall{height:92%;max-height:92%}
+.ipadsheet .grab{display:none}
+.sheet.ipadsheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:620px;max-height:84%;border-radius:28px;animation:none}
+.grab{flex:none;display:flex;justify-content:center;padding:10px 0 4px;width:100%}
+.grab i{width:38px;height:5px;border-radius:3px;background:var(--muted);opacity:.7}
+.android .grab i{width:32px;height:4px}
+.sheet .head{flex:none;display:flex;align-items:center;gap:8px;padding:6px 16px 8px 20px}
+.sheet .head .h2{flex:1}
+.xbtn{width:44px;height:44px;border-radius:50%;background:var(--block);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sheet .body{flex:1;overflow:auto;padding:4px 16px 24px;scrollbar-width:none;min-height:0}
+.sheet .body::-webkit-scrollbar{display:none}
+.sheet .pin{padding-top:10px}
+@keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+.dlg{position:absolute;z-index:26;left:50%;top:50%;transform:translate(-50%,-50%);width:290px;background:var(--ground);border-radius:16px;overflow:hidden;text-align:center}
+.dlg .tx{padding:20px 18px 16px}.dlg .tx b{display:block;font-size:17px}.dlg .tx span{display:block;font-size:14px;margin-top:4px;color:var(--muted)}
+.dlg .bt{display:flex}.dlg .bt button{flex:1;min-height:48px;font-size:17px;font-weight:600;background:var(--block);margin:2px 1px 0 0}
+.dlg .bt button:last-child{margin-right:0;font-weight:800;color:var(--danger)}
+.android .dlg{width:312px;text-align:left;border-radius:28px;padding:24px 24px 16px;background:var(--block)}
+.android .dlg .tx{padding:0}.android .dlg .tx b{font:900 26px/1 Archivo;font-stretch:62%;font-variation-settings:"wdth" 62;margin-bottom:12px}
+.android .dlg .tx span{font-size:15px;color:var(--ink)}
+.android .dlg .bt{justify-content:flex-end;gap:8px;margin-top:20px}.android .dlg .bt button{flex:none;background:none;margin:0;min-width:64px;min-height:48px;padding:0 12px;font-size:15px;font-weight:800;border-radius:999px;color:var(--ink)}
+.android .dlg .bt button:last-child{color:var(--danger)}
+.perm{position:absolute;z-index:26;left:50%;top:50%;transform:translate(-50%,-50%);width:292px;background:var(--ground);border-radius:18px;overflow:hidden;text-align:center}
+.perm .tx{padding:20px 18px 16px}.perm b{display:block;font-size:17px;line-height:1.25}.perm span{display:block;font-size:14px;margin-top:6px;color:var(--muted)}
+.perm .bt{display:flex;flex-direction:column}.perm .bt button{min-height:48px;font-size:17px;font-weight:700;background:var(--block);margin-top:2px}
+.android .perm{border-radius:28px;text-align:left;background:var(--block);width:312px}
+.android .perm .tx{padding:24px 24px 8px}.android .perm .ic{margin-bottom:12px}
+.android .perm .bt button{background:none;margin:0;border-radius:999px;min-height:48px;text-align:center}
+
+/* ---------- list rows ---------- */
+.rows{display:flex;flex-direction:column;gap:4px}
+.item{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 0;border-radius:14px;background:none;text-align:left}
+.item .grow b{display:block;font-size:17px;font-weight:700}
+.item .grow span{display:block;font-size:14px;color:var(--muted);line-height:1.3}
+.item.danger b{color:var(--danger)}
+.item.dis{opacity:.45;pointer-events:none}
+.item .ic.chev{color:var(--muted)}
+[data-cards=block] .item{background:var(--block);padding:8px 14px;border-radius:18px}
+[data-cards=outline] .item{background:var(--ground);border:2px solid var(--ink);padding:8px 14px;border-radius:18px;margin-bottom:6px}
+.item.sel{background:var(--amber)!important;color:#111;padding:8px 14px!important;border-radius:18px!important;border:0!important}
+.item.sel .grow span{color:#111}
+.kv{display:flex;align-items:center;gap:12px;padding:6px 0}.kv .grow{font-size:15px;font-weight:600}.kv b{font-size:18px;font-variant-numeric:tabular-nums}
+
+/* ---------- charts ---------- */
+.chart{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--muted);font:500 11px Archivo,sans-serif}
+.ln{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ar{fill:var(--amber);opacity:.35}
+.bar-i{fill:var(--ink)}.bar-s{fill:var(--amber)}
+.amber .ln{stroke:#111}
+.base{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 4;fill:none}
+.dot{fill:var(--amber);stroke:var(--ink);stroke-width:2.5}
+.tick-off{stroke:var(--ink);opacity:.18}.tick-on{stroke:var(--ink)}
+.gt{fill:#111;font:900 84px Archivo;font-stretch:62%;font-variation-settings:"wdth" 62}
+.tl{height:30px;border-radius:10px;background:#111;position:relative;overflow:hidden}
+.tl i{position:absolute;top:0;bottom:0;background:var(--amber)}
+.legend{display:flex;gap:16px;font-size:13px;margin-top:8px}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.prog{display:flex;gap:6px}.prog i{flex:1;height:10px;border-radius:5px;background:var(--track)}.prog i.on{background:var(--ink)}
+.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.pulse{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}
+.bsky{position:relative;width:240px;height:240px;margin:8px auto}
+.bsky .orb{position:absolute;inset:0;margin:auto;width:150px;height:150px;border-radius:50%;background:var(--amber);display:flex;align-items:center;justify-content:center;text-align:center;color:#111;font-weight:800;font-size:19px}
+.bsky .orb.run{animation:breath 11s ease-in-out infinite}
+@keyframes breath{0%,100%{transform:scale(.7)}50%{transform:scale(1.4)}}
+.bsky .halo{position:absolute;inset:0;border-radius:50%;background:var(--block)}
+.appicon{display:inline-block;flex:none;background-size:100% 100%;background-repeat:no-repeat;width:40px;height:40px}
+.appicon.mask{border-radius:22%;overflow:hidden}
+.scrub{touch-action:pan-y}
+.ro{font:800 15px Archivo;font-variant-numeric:tabular-nums;min-height:22px}
+
+/* ---------- decision tags ---------- */
+.dtag{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:26px;padding:0 9px;border-radius:999px;background:var(--dtag);color:var(--dtag-ink);font:800 12px Archivo;letter-spacing:.02em;flex:none;vertical-align:middle}
+.dtag.abs{position:absolute;top:10px;right:10px;z-index:3}
+.nolabels .dtag{display:none}
+.export .dtag{pointer-events:none}
+
+/* ---------- index and decision panels (outside the app) ---------- */
+.panel{position:fixed;z-index:90;left:0;right:0;bottom:0;max-height:88dvh;display:none;flex-direction:column;background:var(--ground);border-radius:28px 28px 0 0;box-shadow:0 -6px 40px rgba(0,0,0,.28)}
+.panel.open{display:flex;animation:up .25s ease-out}
+.panel .ph{display:flex;align-items:center;gap:8px;padding:14px 12px 6px 20px}.panel .ph .h2{flex:1}
+.panel .pb{overflow:auto;padding:4px 16px 28px}
+.pscrim{position:fixed;inset:0;z-index:80;background:var(--scrim);display:none;border:0;width:100%}.pscrim.open{display:block}
+.idx h3{margin:20px 4px 8px}
+.idx .go{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:6px 14px;border-radius:14px;background:var(--block);margin-bottom:4px;font-weight:700;font-size:16px}
+.idx .go.cur{background:var(--ink);color:var(--ground)}
+.idx .go span.grow{min-width:0}
+.dd{padding:14px;border-radius:18px;background:var(--block);margin-bottom:8px}
+.dd .h3{margin:6px 0 4px}.dd p{margin:4px 0;font-size:15px}.dd .aff{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.dd .aff button{min-height:40px;padding:0 12px;border-radius:999px;background:var(--block2);font-size:14px;font-weight:700}
+.opt{display:flex;gap:10px;align-items:center;margin:14px 0 4px;flex-wrap:wrap}.opt label{font-size:14px;font-weight:700;display:flex;gap:8px;align-items:center}
+@media(min-width:900px){.panel{left:auto;right:16px;bottom:16px;top:calc(var(--bar-h) + 8px);width:440px;max-height:none;border-radius:28px;box-shadow:0 10px 50px rgba(0,0,0,.3)}.pscrim{background:transparent}}
+.export .bar,.export .caption.hide{display:none}
+.export .stage{padding:0}
+.export *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- cards comparison and brand screens ---------- */
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.swatches div{border-radius:16px;min-height:76px;padding:8px;font-size:12px;font-weight:800;display:flex;flex-direction:column;justify-content:flex-end}
+.specimen{display:flex;flex-direction:column;gap:6px}
+.mask-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.m-ios{width:88px;height:88px;border-radius:20px;overflow:hidden}
+.m-circle{width:88px;height:88px;border-radius:50%;overflow:hidden;background:#111;position:relative}
+.m-circle svg{width:100%;height:100%}
+.homegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 8px;padding:16px;border-radius:24px;background:var(--block)}
+.homegrid>div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;font-weight:600}
+.homegrid .dummy{width:56px;height:56px;border-radius:14px;background:var(--block2)}
+.android .homegrid .dummy{border-radius:50%}
+.wg{border-radius:28px;padding:16px;background:#111;color:#fff;position:relative}
+.wg.light{background:var(--amber);color:#111}
+.wg .num{color:inherit}
+.wg .seg2{display:flex;gap:6px}
+.ringmark{position:relative;display:inline-block}
+.ringmark svg{position:absolute;left:-12%;top:-16%;width:124%;height:132%;pointer-events:none;color:var(--pink)}
+.cap{font-size:12px;font-weight:700;color:var(--muted);margin:6px 0 4px}
+
+.amber .dtag{background:#111;color:#fff}
+[data-theme=dark] .ar{opacity:.3}
+.m-circle{box-shadow:0 0 0 3px var(--block2)}
+.wg .num span{margin-left:2px}
+
+.ios .sw.on i{background:#111}
+.item.sel .ic,.item.sel .ic.chev{color:#111}
+.scrib{display:block;color:var(--ink)}
+.amber .scrib{color:#111}
+a.item{text-decoration:none;color:inherit}
+.sheet a{font-weight:800}
+
+.tbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 14px;border-radius:999px;background:none;color:var(--ink);font-weight:700;font-size:16px;white-space:nowrap}
+.tbtn:disabled,.tbtn[disabled]{color:var(--muted);opacity:.6;cursor:not-allowed}
+.tbtn.bk{padding:0 12px 0 4px;font-size:17px}
+.sheet .head.backhead{flex-direction:column;align-items:flex-start;gap:0;padding-top:2px}
+.btn{white-space:nowrap}
+.dlg .bt button,.perm .bt button{background:none!important;margin:0!important}
+.dlg .bt button:first-child{font-weight:600}
+.perm .bt button:last-child{font-weight:800}
+.ios .dlg .bt,.ios .perm .bt{margin-top:2px}
+.perm .bt button+button{margin-top:2px}
+
+.steer{max-width:390px;margin:8px auto 0;padding:0 16px;font-size:14px;color:var(--muted)}.steer b{color:var(--ink)}.export .steer{display:none}
+
+.appicon{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4OCA4OCI+PHN0eWxlPnBhdGh7c3Ryb2tlLWxpbmVjYXA6cm91bmQ7c3Ryb2tlLWxpbmVqb2luOnJvdW5kfTwvc3R5bGU+PHJlY3Qgd2lkdGg9Ijg4IiBoZWlnaHQ9Ijg4IiByeD0iMjIiIGZpbGw9IiMxMTExMTEiLz48ZyBmaWxsPSJjdXJyZW50Q29sb3IiIHN0cm9rZT0ibm9uZSIgY29sb3I9IiNGRkZGRkYiPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iY3VycmVudENvbG9yIiBzdHJva2Utd2lkdGg9IjYuNSIgZD0iTTU5LjU2IDI4LjQ0IEEyMiAyMiAwIDEgMSA0Mi4wOCAyMi4wOCIvPjxjaXJjbGUgY3g9IjUxLjUyIiBjeT0iMjMuMzMiIHI9IjUuNSIgZmlsbD0iI0ZGQjAwMCIvPjxwYXRoIGQ9Ik03My4wNCA4MS4yUTczLjA0IDgxLjYxIDczLjI1IDgxLjk2UTczLjQ1IDgyLjMxIDczLjc4IDgyLjU3UTc0LjEgODIuODQgNzQuNTMgODIuOThRNzQuOTUgODMuMTMgNzUuNCA4My4xM1E3NS41MyA4My4xMyA3NS42OCA4My4xMVE3NS44MiA4My4wOCA3NS45NCA4My4wMlE3Ni4wNSA4Mi45NiA3Ni4xMyA4Mi44NlE3Ni4yIDgyLjc2IDc2LjIgODIuNjFRNzYuMiA4Mi4zMyA3NiA4Mi4wNFE3NS44IDgxLjc2IDc1LjQ3IDgxLjQ5UTc1LjE0IDgxLjIxIDc0LjcyIDgwLjkzUTc0LjMgODAuNjYgNzMuODYgODAuMzhRNzMuNDIgODAuMTEgNzMgNzkuODNRNzIuNTcgNzkuNTYgNzIuMjUgNzkuMjhRNzEuOTIgNzkgNzEuNzIgNzguNzJRNzEuNTEgNzguNDQgNzEuNTEgNzguMTVRNzEuNTEgNzcuODggNzEuNjUgNzcuNjRRNzEuNzkgNzcuNCA3Mi4wMyA3Ny4yMVE3Mi4yNiA3Ny4wMiA3Mi41NyA3Ni44N1E3Mi44NyA3Ni43MiA3My4yMSA3Ni42MlE3My41NCA3Ni41MSA3My44OCA3Ni40NlE3NC4yMiA3Ni40MSA3NC41MyA3Ni40MVE3NC43NSA3Ni40MSA3NS4wMiA3Ni40MlE3NS4yOSA3Ni40MyA3NS41MyA3Ni40OFE3NS43NyA3Ni41NCA3NS45MiA3Ni42NFE3Ni4wOCA3Ni43NCA3Ni4wOCA3Ni45M1E3Ni4wOCA3Ni45OSA3Ni4wNiA3Ny4wOVE3Ni4wNCA3Ny4xOCA3NS45NCA3Ny4zOVE3NS44NSA3Ny41OSA3NS43MiA3Ny42OVE3NS41OSA3Ny43OSA3NS40IDc3Ljc5UTc1LjEyIDc3Ljc5IDc0LjgxIDc3LjcyUTc0LjQ5IDc3LjY2IDc0LjE4IDc3LjY2UTc0LjAxIDc3LjY2IDczLjgzIDc3LjY3UTczLjY2IDc3LjY5IDczLjUyIDc3LjczUTczLjM3IDc3Ljc4IDczLjI4IDc3Ljg2UTczLjIgNzcuOTUgNzMuMiA3OC4wOFE3My4yIDc4LjIxIDczLjM4IDc4LjM3UTczLjU3IDc4LjU0IDczLjg4IDc4Ljc0UTc0LjE5IDc4LjkzIDc0LjU5IDc5LjE3UTc0Ljk5IDc5LjQxIDc1LjQgNzkuNjhRNzUuODEgNzkuOTUgNzYuMjEgODAuMjVRNzYuNjEgODAuNTUgNzYuOTIgODAuODlRNzcuMjMgODEuMjMgNzcuNDIgODEuNjFRNzcuNiA4MS45OCA3Ny42IDgyLjM5UTc3LjYgODIuODggNzcuMzggODMuMjVRNzcuMTUgODMuNjMgNzYuOCA4My44OFE3Ni40NCA4NC4xNCA3Ni4wMSA4NC4yNlE3NS41OCA4NC4zOSA3NS4xNyA4NC4zOVE3NC43NSA4NC4zOSA3NC4zMyA4NC4yOVE3My45IDg0LjE5IDczLjUgODQuMDFRNzMuMTEgODMuODMgNzIuNzYgODMuNTdRNzIuNDIgODMuMzIgNzIuMTYgODNRNzEuOTEgODIuNjggNzEuNzYgODIuMzFRNzEuNjIgODEuOTQgNzEuNjIgODEuNTRRNzEuNjIgODEuMzcgNzEuNjQgODEuMTlRNzEuNjYgODEuMDIgNzEuNzMgODAuODlRNzEuNzkgODAuNzUgNzEuOSA4MC42N1E3Mi4wMSA4MC41OCA3Mi4xOCA4MC41OFE3Mi4yMyA4MC41OCA3Mi4zIDgwLjU5UTcyLjM3IDgwLjYgNzIuNTQgODAuNjZRNzIuNzQgODAuNzIgNzIuODkgODAuODVRNzMuMDQgODAuOTkgNzMuMDQgODEuMlpNNzkuOSA4My44OFE3OS43IDgzLjg4IDc5LjUzIDgzLjgyUTc5LjM1IDgzLjc1IDc5LjIyIDgzLjY1UTc5LjA5IDgzLjU0IDc5LjAyIDgzLjRRNzguOTUgODMuMjUgNzguOTUgODMuMDlRNzguOTUgODIuOCA3OS4xOCA4Mi42M1E3OS40MSA4Mi40NSA3OS43OSA4Mi40NVE3OS45NiA4Mi40NSA4MC4xMyA4Mi41MVE4MC4zIDgyLjU4IDgwLjQyIDgyLjY5UTgwLjU1IDgyLjggODAuNjMgODIuOTRRODAuNyA4My4wOCA4MC43IDgzLjI0UTgwLjcgODMuNTQgODAuNDkgODMuNzFRODAuMjcgODMuODggNzkuOSA4My44OFoiIGZpbGw9ImN1cnJlbnRDb2xvciIvPjwvZz48L3N2Zz4K")} /* public-ok: the approved icon file, which embeds a font as base64 */
+</style></head><body>
+<header class="bar"><span class="t">Loophole</span><button class="cbtn" id="idxbtn" aria-haspopup="dialog">Index</button><select id="platsel" aria-label="Phone"><option value="ios">iPhone</option><option value="android">Android</option></select><button class="cbtn" id="themebtn" aria-label="Switch theme"></button><select id="cardsel" aria-label="Card style"><option value="flat">No box</option><option value="block">Block</option><option value="outline">Outline</option></select></header>
+<p class="steer"><b>A steer, not a spec.</b> This is a direction for the lead. Take the recommended default on each decision tag, and polish beyond what is drawn here.</p>
+<main id="stage" class="stage"></main>
+<button class="pscrim" id="pscrim" aria-label="Close panel"></button><section class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Review panel"></section>
+<script>
+const SPATH="M73.04 81.2Q73.04 81.61 73.25 81.96Q73.45 82.31 73.78 82.57Q74.1 82.84 74.53 82.98Q74.95 83.13 75.4 83.13Q75.53 83.13 75.68 83.11Q75.82 83.08 75.94 83.02Q76.05 82.96 76.13 82.86Q76.2 82.76 76.2 82.61Q76.2 82.33 76 82.04Q75.8 81.76 75.47 81.49Q75.14 81.21 74.72 80.93Q74.3 80.66 73.86 80.38Q73.42 80.11 73 79.83Q72.57 79.56 72.25 79.28Q71.92 79 71.72 78.72Q71.51 78.44 71.51 78.15Q71.51 77.88 71.65 77.64Q71.79 77.4 72.03 77.21Q72.26 77.02 72.57 76.87Q72.87 76.72 73.21 76.62Q73.54 76.51 73.88 76.46Q74.22 76.41 74.53 76.41Q74.75 76.41 75.02 76.42Q75.29 76.43 75.53 76.48Q75.77 76.54 75.92 76.64Q76.08 76.74 76.08 76.93Q76.08 76.99 76.06 77.09Q76.04 77.18 75.94 77.39Q75.85 77.59 75.72 77.69Q75.59 77.79 75.4 77.79Q75.12 77.79 74.81 77.72Q74.49 77.66 74.18 77.66Q74.01 77.66 73.83 77.67Q73.66 77.69 73.52 77.73Q73.37 77.78 73.28 77.86Q73.2 77.95 73.2 78.08Q73.2 78.21 73.38 78.37Q73.57 78.54 73.88 78.74Q74.19 78.93 74.59 79.17Q74.99 79.41 75.4 79.68Q75.81 79.95 76.21 80.25Q76.61 80.55 76.92 80.89Q77.23 81.23 77.42 81.61Q77.6 81.98 77.6 82.39Q77.6 82.88 77.38 83.25Q77.15 83.63 76.8 83.88Q76.44 84.14 76.01 84.26Q75.58 84.39 75.17 84.39Q74.75 84.39 74.33 84.29Q73.9 84.19 73.5 84.01Q73.11 83.83 72.76 83.57Q72.42 83.32 72.16 83Q71.91 82.68 71.76 82.31Q71.62 81.94 71.62 81.54Q71.62 81.37 71.64 81.19Q71.66 81.02 71.73 80.89Q71.79 80.75 71.9 80.67Q72.01 80.58 72.18 80.58Q72.23 80.58 72.3 80.59Q72.37 80.6 72.54 80.66Q72.74 80.72 72.89 80.85Q73.04 80.99 73.04 81.2ZM79.9 83.88Q79.7 83.88 79.53 83.82Q79.35 83.75 79.22 83.65Q79.09 83.54 79.02 83.4Q78.95 83.25 78.95 83.09Q78.95 82.8 79.18 82.63Q79.41 82.45 79.79 82.45Q79.96 82.45 80.13 82.51Q80.3 82.58 80.42 82.69Q80.55 82.8 80.63 82.94Q80.7 83.08 80.7 83.24Q80.7 83.54 80.49 83.71Q80.27 83.88 79.9 83.88Z"; /* public-ok: the S. outline from the approved icon, drawing coordinates only */
+/* helpers, icons, charts, invented data */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- icons (24 grid, stroke) ---------- */
+const P={
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+ trend:'<path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+ heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
+ pulse:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+ temp:'<path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
+ steps:'<path d="M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.800 10 5.500c0 3.100-2 5.700-2 8.700V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.400c0-2.100 1-3.100 1-5.600 0-2.700-1.500-6-4.500-6C14.600 6 14 7.800 14 9.500c0 3.100 2 5.700 2 8.700V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4M4 13h4"/>',
+ wind:'<path d="M17.700 7.700a2.500 2.500 0 1 1 1.800 4.300H2M9.600 4.600A2 2 0 1 1 11 8H2M12.600 19.400A2 2 0 1 0 14 16H2"/>',
+ bolt:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+ sync:'<path d="M3 12a9 9 0 0 1 9-9 9.750 9.750 0 0 1 6.700 2.700L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.750 9.750 0 0 1-6.700-2.700L3 16"/><path d="M8 16H3v5"/>',
+ r:'<path d="m9 18 6-6-6-6"/>',l:'<path d="m15 18-6-6 6-6"/>',d:'<path d="m6 9 6 6 6-6"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ bt:'<path d="m7 7 10 10-5 5V2l5 5L7 17"/>',
+ share:'<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+ widget:'<rect x="3" y="3" width="7" height="7" rx="1.500"/><rect x="14" y="3" width="7" height="7" rx="1.500"/><rect x="3" y="14" width="7" height="7" rx="1.500"/><rect x="14" y="14" width="7" height="7" rx="1.500"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+ log:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+ file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/>',
+ swap:'<path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/>',
+ batt:'<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/>',
+ warn:'<path d="m21.700 18-8-14a2 2 0 0 0-3.500 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.700-3"/><path d="M12 9v4M12 17h.01"/>',
+ half:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
+ shield:'<path d="M20 13c0 5-3.500 7.500-7.700 9a1 1 0 0 1-.7 0C7.500 20.500 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.500-1.200 6.200-2.700a1.200 1.200 0 0 1 1.500 0C14.500 3.800 17 5 19 5a1 1 0 0 1 1 1z"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.300 21a1.900 1.900 0 0 0 3.400 0"/>',
+ phone:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/>',
+ plug:'<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8Z"/>',
+ sig:'<path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 20V4"/>',
+ hand:'<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.500V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.800 0-4.500-.9-5.700-2.400L3.400 16a2 2 0 0 1 3.200-2.400L8 15"/>',
+ sunrise:'<path d="M12 2v8M4.900 10.900l1.400 1.400M2 18h2M20 18h2M17.700 12.300l1.400-1.400M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0"/>',
+ mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 5L2 7"/>',
+ cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+};
+const ic=(n,s=24,extra='')=>`<svg class="ic ${extra}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+/* the app's own ring glyph (from the approved icon): open ring and dot */
+const ringGlyph=(s=24)=>`<svg class="ic" width="${s}" height="${s}" viewBox="14 14 60 60" fill="none" aria-hidden="true"><path d="M59.560 28.440A22 22 0 1 1 42.080 22.080" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><circle cx="51.520" cy="23.330" r="5.500" fill="currentColor"/></svg>`;
+const chip=(n,s=38)=>`<span class="chip" style="width:${s}px;height:${s}px">${ic(n,Math.round(s*.55))}</span>`;
+const appicon=(s=40,cls='')=>`<i class="appicon ${cls}" style="width:${s}px;height:${s}px" role="img" aria-label="Loophole app icon"></i>`;
+/* review label for a decision */
+const D=(n,abs)=>`<span class="dtag${abs?' abs':''}" role="button" tabindex="0" data-d="${n}" aria-label="Decision ${n}, tap to read">D${n}</span>`;
+const SCM={};
+
+/* ---------- invented data ---------- */
+function rng(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647} /* public-ok: a random number generator constant, not a timestamp */
+const hm=t=>{const h=Math.floor(t)%24,m=Math.round((t-Math.floor(t))*60);return String(h).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const hmm=mins=>`${Math.floor(mins/60)} h ${mins%60} min`;
+const fmt=(v,d=0)=>Number(v).toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+/* last night: 23:48 to 07:00, a point every 10 minutes */
+const night=(()=>{const r=rng(11),hr=[],hrv=[],rest=[];for(let i=0;i<=43;i++){const t=23.8+i/6,u=i/43;const dip=Math.sin(Math.PI*Math.min(1,u*1.15));hr.push([t,Math.round(66-13*dip+(r()-.5)*4)]);hrv.push([t,Math.round(38+24*dip+(r()-.5)*7)]);if(r()<.17&&i>2)rest.push(i/43)}return{start:23.8,end:31,hr,hrv,rest}})();
+const nightsH=[6.8,7.2,5.9,7.5,8.0,6.4,7.1,7.6,6.9,7.3,5.6,7.8,7.0,7.2];
+const wk=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const dayLab=(offsetFromToday)=>{const d=new Date(2026,11,3+offsetFromToday);return`${wk[(d.getDay()+6)%7]} ${d.getDate()}/${d.getMonth()+1}`};
+function series(seed,n,base,amp,dec=0){const r=rng(seed);return Array.from({length:n},(_,i)=>+(base+Math.sin(i*.9+seed)*amp+(r()-.5)*amp).toFixed(dec))}
+const T={
+ 7:{hr:[54,52,55,53,51,54,52],hrv:[48,55,50,58,61,47,52],temp:[33.1,33.3,33.0,33.4,33.2,33.5,33.4],sleep:[6.9,7.5,5.9,7.4,7.8,6.4,7.2],steps:[5120,8410,6230,9980,4300,7120,6482],wear:[22.1,23.4,21.0,23.8,19.5,22.7,10.2]},
+ 30:{hr:series(3,30,53,3),hrv:series(5,30,53,8),temp:series(7,30,33.2,.35,1),sleep:series(9,30,7,.9,1),steps:series(13,30,7000,2600).map(v=>Math.round(v)),wear:series(17,30,21.5,2,1)}
+};
+/* a day of heart rate etc. (offset 0 = today, only until 07:42) */
+function dayData(off){const r=rng(40+off*7),end=off===0?7.7:24,hr=[],hrv=[],tmp=[],steps=Array(24).fill(0);
+ for(let t=0;t<end;t+=.17){const asleep=t<7||t>23.8;const wake=t>=7&&t<22;const b=asleep?58+4*Math.sin(t*1.3):wake?72+22*Math.max(0,Math.sin((t-7)*.7))*r():70;hr.push([t,Math.round(b+(r()-.5)*5)]);hrv.push([t,Math.round((asleep?58:36)+(r()-.5)*14)]);tmp.push([t,+((asleep?33.6:33.1)+(r()-.5)*.5).toFixed(1)])}
+ if(off!==0)for(let h=7;h<22;h++)steps[h]=Math.round(r()*(h===8||h===18||h===13?900:420));else for(let h=6;h<8;h++)steps[h]=[210,380][h-6];
+ return{hr,hrv,tmp,steps,end,empty:off<=-3}}
+const events=[[ 'Charging','2/12','21:30'],['Battery up 10%','2/12','21:52'],['Battery up 10%','2/12','22:24'],['Daily restart','3/12','03:00'],['Chill mode on','1/12','18:14'],['SpO2 sensing off','30/11','09:02'],['Battery down 10%','30/11','08:12'],['Paired with a phone','28/11','10:40']]; /* public-ok: invented sample events, no real ring log */
+const eventsAll=[['Event 12','3/12','06:10'],['Daily restart','3/12','03:00'],['Time mark','2/12','23:48'],['Battery up 10%','2/12','22:24'],['Event 61','2/12','22:01'],['Battery up 10%','2/12','21:52'],['Charging','2/12','21:30'],['Chill mode on','1/12','18:14']]; /* public-ok: invented sample events, no real ring log */
+
+/* ---------- charts ---------- */
+const W=326;
+function ticksY(lo,hi,n=3){return Array.from({length:n},(_,i)=>lo+(hi-lo)*i/(n-1))}
+function lineChart(o){/* {pts,x0,x1,h,digits,xl:[[x,label]],base,gap,unit,big,id} */
+ const h=o.h||130,w=o.w||W,L=34,B=22,pw=w-L-4,ph=h-B-6;const pts=o.pts;
+ if(!pts.length)return`<div class="meta" style="height:${h}px;display:flex;align-items:center;justify-content:center">No data</div>`;
+ const ys=pts.map(p=>p[1]).concat(o.base!=null?[o.base]:[]);let lo=Math.min(...ys),hi=Math.max(...ys);const pad=hi-lo<1?1:(hi-lo)*.15;lo-=pad;hi+=pad;
+ const X=x=>L+(x-o.x0)/(o.x1-o.x0)*pw,Y=y=>6+(1-(y-lo)/(hi-lo))*ph;const d=o.digits||0;
+ const segs=[];for(const p of pts){const g=o.gap||.34;if(!segs.length||p[0]-segs[segs.length-1].at(-1)[0]>g)segs.push([p]);else segs[segs.length-1].push(p)}
+ let s=`<svg class="chart${o.scrub?' scrub':''}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(o.label||'Chart')}" ${o.scrub?`data-scrub="${o.scrub}"`:''}>`;
+ ticksY(lo,hi).forEach(t=>{s+=`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${t.toFixed(d)}</text>`});
+ if(o.base!=null)s+=`<path class="base" d="M${L} ${Y(o.base)}H${w-4}"/><text x="${w-4}" y="${Y(o.base)-5}" text-anchor="end">usual</text>`;
+ segs.forEach(sg=>{const p=sg.map((q,i)=>(i?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join('');s+=`<path class="ar" d="${p}L${X(sg.at(-1)[0]).toFixed(1)} ${6+ph}L${X(sg[0][0]).toFixed(1)} ${6+ph}Z"/><path class="ln" d="${p}"/>`;if(sg.length<3)sg.forEach(q=>s+=`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="3.5" fill="var(--ink)"/>`)});
+ (o.xl||[]).forEach(([x,l])=>{s+=`<text x="${X(x)}" y="${h-4}" text-anchor="middle">${l}</text>`});
+ if(o.scrub)SCM[o.scrub]={x0:o.x0,x1:o.x1,L,pw,lo,hi,ph,pts,fx:o.fx||hm,d:o.digits||0,u:o.unit||''};
+ if(o.scrub)s+=`<g class="cross" style="display:none"><path class="base" d="M0 6V${6+ph}"/><circle class="dot" r="6" cx="0" cy="0"/></g><rect class="hit" x="${L}" y="0" width="${pw}" height="${h-B}" fill="transparent"/>`;
+ return s+'</svg>'}
+function barChart(o){/* {vals,labels,sel,h,unit,d,ids} */
+ const h=o.h||130,w=o.w||W,L=o.noy?4:30,B=22,pw=w-L-4,ph=h-B-6,n=o.vals.length,hi=o.max||Math.max(...o.vals)*1.1||1,bw=pw/n;
+ let s=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(o.label||'Bar chart')}">`;
+ if(!o.noy)(o.ticks||ticksY(0,hi)).forEach(t=>{s+=`<text x="${L-6}" y="${6+(1-t/hi)*ph+4}" text-anchor="end">${o.yf?o.yf(t):Math.round(t)}</text>`});
+ o.vals.forEach((v,i)=>{const bh=Math.max(2,v/hi*ph),x=L+i*bw+bw*.18,ww=bw*.64;s+=`<rect class="${i===o.sel?'bar-s':'bar-i'}" ${i===o.sel?'stroke="var(--ink)" stroke-width="2"':''} x="${x.toFixed(1)}" y="${(6+ph-bh).toFixed(1)}" width="${ww.toFixed(1)}" height="${bh.toFixed(1)}" rx="${Math.min(4,ww/2)}" ${o.pick?`data-pick="${i}" style="cursor:pointer"`:''}/>`;
+  if(o.labels&&o.labels[i]!=null)s+=`<text x="${(x+ww/2).toFixed(1)}" y="${h-4}" text-anchor="middle">${o.labels[i]}</text>`});
+ return s+'</svg>'}
+function down(v,n=16){if(v.length<=n)return v;const o=[],k=v.length/n;for(let i=0;i<n;i++){const a=v.slice(Math.floor(i*k),Math.floor((i+1)*k)||undefined);o.push(a.reduce((x,y)=>x+y,0)/a.length)}return o}
+function spark(v,w=64,h=26){v=down(v);const lo=Math.min(...v),hi=Math.max(...v),sp=hi-lo||1;const p=v.map((y,i)=>(i?'L':'M')+(i/(v.length-1)*w).toFixed(1)+' '+(h-2-(y-lo)/sp*(h-4)).toFixed(1)).join('');return`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path class="ln" style="stroke-width:2.2" d="${p}"/></svg>`}
+function sparkBars(v,w=64,h=26){const hi=Math.max(...v)||1,bw=w/v.length;return`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${v.map((y,i)=>`<rect class="bar-i" x="${(i*bw+.5).toFixed(1)}" y="${(h-Math.max(1,y/hi*(h-2))).toFixed(1)}" width="${(bw-1.5).toFixed(1)}" height="${Math.max(1,y/hi*(h-2)).toFixed(1)}" rx="1"/>`).join('')}</svg>`}
+const pol=(cx,cy,r,deg)=>[cx+r*Math.cos(deg*Math.PI/180),cy+r*Math.sin(deg*Math.PI/180)];
+function arcPath(cx,cy,r,a0,sweep){const[x0,y0]=pol(cx,cy,r,a0),[x1,y1]=pol(cx,cy,r,a0+sweep);return`M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${sweep>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`}
+/* recovery gauge: 270 degree arc, same shape as the app's orb, flat */
+function gauge(score,label,size=200){const c=size/2,r=c-12,v=score==null?0:score/100;
+ return`<div style="position:relative;width:${size}px;height:${size}px;margin:0 auto"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><path d="${arcPath(c,c,r,135,270)}" fill="none" stroke="rgba(17,17,17,.16)" stroke-width="14" stroke-linecap="round"/>${v>0?`<path d="${arcPath(c,c,r,135,270*v)}" fill="none" stroke="#111" stroke-width="14" stroke-linecap="round"/>`:''}</svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="num" style="font-size:${Math.round(size*.42)}px;color:#111">${score==null?'-':score}</div><div style="font-weight:800;font-size:17px;margin-top:2px;color:#111">${label}</div></div></div>`}
+/* 41-tick dial like the app's TickDial */
+function dial(val,min,max,size=150){const c=size/2,ro=c-3,ri=ro-12,f=val==null?null:Math.max(0,Math.min(1,(val-min)/(max-min)));let s=`<svg width="${size}" height="${size*.78}" viewBox="0 0 ${size} ${size*.78}" aria-hidden="true">`;
+ for(let i=0;i<41;i++){const t=i/40,a=144+t*252,maj=i%10===0,r1=maj?ri-4:ri,[x0,y0]=pol(c,c,r1,a),[x1,y1]=pol(c,c,ro,a);s+=`<path class="${f!=null&&t<=f?'tick-on':'tick-off'}" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}" stroke-width="${maj?3:2}" stroke-linecap="round"/>`}
+ if(f!=null){const[x,y]=pol(c,c,ro-6,144+f*252);s+=`<circle class="dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/>`}
+ return s+'</svg>'}
+function battRing(pct,charging,size=92){const r=size/2-size*.06,C=2*Math.PI*r,sw=size*.09;
+ return`<div style="position:relative;width:${size}px;height:${size}px;margin:0 auto"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true" style="transform:rotate(-90deg)"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${sw}"/>${pct!=null?`<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--ink)" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${(C*pct/100).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0">${ic(charging?'bolt':'batt',Math.round(size*.2))}<span class="num" style="font-size:${Math.round(size*.28)}px">${pct==null?'-':pct+'%'}</span></div></div>`}
+/* hand-drawn marks (stand-ins; Sahil's own drawings replace these) */
+const handLine=(w=170)=>`<svg width="${w}" height="14" viewBox="0 0 170 14" fill="none" aria-hidden="true"><defs><linearGradient id="hl" x1="0" x2="1"><stop offset="0" stop-color="#1f35c9"/><stop offset=".4" stop-color="#ff2e88"/><stop offset=".7" stop-color="#ffb000"/><stop offset="1" stop-color="#c6e33a"/></linearGradient></defs><path d="M3 9C28 3 50 11 78 6s52-3 66 3 20 1 23-2" stroke="url(#hl)" stroke-width="4" stroke-linecap="round"/></svg>`;
+const pinkRing=`<svg viewBox="0 0 100 50" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M52 4C24 2 3 12 4 26s26 21 52 20 42-9 40-24S76 3 38 6" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+const scribble=(w=110)=>`<svg class="scrib" width="${w}" height="10" viewBox="0 0 110 10" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M2 6C18 2 34 9 55 5s38-3 53 1" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
+const GH='<svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>'; /* public-ok: the GitHub logo outline, drawing coordinates only */
+
+/* screens, part 1: state, pairing, Today and its drawers */
+const S={platform:'ios',theme:'light',cards:'flat',labels:true,
+ sleepIdx:13,days:7,dayOff:0,syncing:false,live:false,mode:'chill',spo2:false,health:true,bg:true,appear:'system',
+ breathLen:3,breathRun:false,evAll:false,pick:null,chartKey:'hr'};
+const SCREENS=[];const reg=o=>{SCREENS.push(o);return o};
+const byId=id=>SCREENS.find(s=>s.id===id);
+
+/* shared pieces */
+const sheetHead=(t,back)=>back?`<div class="grab"><i></i></div><div class="head backhead"><div class="row between" style="width:100%"><button class="tbtn bk" data-go="${back}">${ic('l',22)}Back</button><button class="xbtn" data-close aria-label="Close">${ic('x',22)}</button></div><h2 class="h2 disp" id="sh" style="width:100%;margin-top:4px">${t}</h2></div>`:`<div class="grab"><i></i></div><div class="head"><h2 class="h2 disp" id="sh">${t}</h2><button class="xbtn" data-close aria-label="Close">${ic('x',22)}</button></div>`;
+const row=(n,t,sub,right,go,extra='')=>`<button class="item ${extra}" ${go?`data-go="${go}"`:''}>${chip(n,40)}<span class="grow"><b>${t}</b>${sub?`<span>${sub}</span>`:''}</span>${right||''}</button>`;
+const sw=(on,act)=>`<span class="state">${on?'On':'Off'}</span><span class="sw ${on?'on':''}" role="switch" aria-checked="${on}" data-act="${act}" tabindex="0"><i>${ic('check',14)}</i></span>`;
+const linkChip=k=>({connected:`<span class="pill lime">${ic('bt',16)}Connected</span>`,connecting:`<span class="pill amber pulse">${ic('bt',16)}Connecting</span>`,searching:`<span class="pill amber pulse">${ic('bt',16)}Searching</span>`,none:`<span class="pill">${ic('bt',16)}No ring</span>`})[k];
+const note=()=>'';
+
+/* ---------- pairing ---------- */
+const rings=[{n:'4F2A',sig:'Strong',bars:3},{n:'91C7',sig:'Weak',bars:1}];
+function pairBody(st){
+ const tips=`<div class="blk stack" style="gap:6px"><b>Not showing up?</b><span class="meta" style="font-size:15px">Keep it close to your phone. Close the Ultrahuman app first: a ring connected to another app may not show up. If it still doesn't, try putting it on the charger.</span></div>`;
+ let mid='';
+ if(st==='scan'||st==='perm')mid=`<div style="text-align:center;padding:24px 0 8px"><div class="chip pulse" style="width:72px;height:72px">${ringGlyph(44)}</div><p style="margin:14px 0 0;font-weight:700">Looking for rings nearby…</p></div>${tips}`;
+ if(st==='found')mid=`<div class="rows" role="radiogroup" aria-label="Rings nearby">${rings.map((r,i)=>`<button class="item ${S.pick===i?'sel':''}" role="radio" aria-checked="${S.pick===i}" data-act="ring-pick" data-i="${i}">${chip('bt',40)}<span class="grow"><b>Ring ending ${r.n}</b><span>${r.sig} signal</span></span>${S.pick===i?`<span class="pill" style="background:#111;color:#fff">${ic('check',16)}Selected</span>`:ic('sig',22)}</button>`).join('')}</div><p class="meta" style="margin:12px 4px 0">Picked the wrong one? Tap another. Only the ring you choose is connected.</p>`;
+ if(st==='none')mid=`<div class="blk stack" style="gap:10px"><div class="row">${chip('warn',40)}<span><b style="font-size:18px;display:block">No ring found yet</b>${scribble(130)}</span></div><ol style="margin:0;padding-left:20px;font-size:15px;line-height:1.5"><li>Keep the ring close to your phone.</li><li>Close the Ultrahuman app. A ring connected to another app may not show up.</li><li>Put the ring on its charger for a minute.</li></ol></div>`;
+ if(st==='denied')mid=`<div class="msg err">${ic('warn',22)}<div><b class="errt">Bluetooth permission is needed to find your ring.</b><div class="meta" style="margin-top:4px">Loophole uses it only to talk to your ring. It sends nothing to a server.</div></div></div>`;
+ if(st==='connecting')mid=`<div class="blk" style="text-align:center;padding:28px 16px"><span class="chip spin" style="width:64px;height:64px">${ic('sync',34)}</span><p style="margin:14px 0 2px;font-weight:800;font-size:19px">Connecting to ring ending 4F2A</p><span class="meta">This takes a few seconds.</span></div>`;
+ return`<div style="padding-top:8px">${appicon(64,'mask')}<h1 class="h1 disp" style="margin:16px 0 8px;font-size:44px">Loophole</h1><p style="margin:0 0 20px;font-size:17px">Your ring, your data. No account and no server. Loophole talks to your ring over Bluetooth and keeps readings in this app.</p><div class="row" style="margin-bottom:12px"><h2 class="h2 disp">Find your ring</h2></div>${mid}</div>`}
+function pairPin(st){const found=st==='found',sel=found&&S.pick!=null,busy=st==='connecting',den=st==='denied';
+ const main=den?`<button class="btn" data-go="pair-permission">Allow Bluetooth</button>`:`<button class="btn ${sel?'':'dis'}" ${sel?'data-act="ring-use"':'disabled'}>${busy?`<span class="spin">${ic('sync',20)}</span>Connecting…`:'Use this ring'}</button>`;
+ return main+`<button class="tbtn" style="align-self:center" ${busy?'disabled':'data-act="rescan"'}>${ic('sync',20)}Scan again</button>`}
+const permDlg=()=>S.platform==='android'
+ ?`<div class="perm"><div class="tx">${ic('bt',28)}<b>Allow Loophole to find, connect to, and determine the relative position of nearby devices?</b></div><div class="bt"><button data-go="pair-denied">Don't allow</button><button data-go="pair-scanning">Allow</button></div></div>`
+ :`<div class="perm"><div class="tx"><b>“Loophole” Would Like to Use Bluetooth</b><span>Loophole talks to your ring over Bluetooth to read your data. It sends nothing to a server.</span></div><div class="bt"><button data-go="pair-denied">Don’t Allow</button><button data-go="pair-scanning" style="font-weight:800">OK</button></div></div>`;
+const pairScr=(id,title,st,d,extra={})=>reg({id,title,group:'Pairing',dp:'ios',fixed:true,decisions:d,...extra,render:()=>({body:pairBody(st),tabs:false,pin:pairPin(st),perm:st==='perm'?permDlg():''})});
+pairScr('pair-permission','Bluetooth permission','perm',[],{dps:['ios','android'],caption:'The system asks first. Nothing else on this screen can be tapped until you answer.'});
+pairScr('pair-scanning','Looking for rings','scan',[5],{caption:'The scan runs until you pick a ring. The tips stay visible while it looks.'});
+pairScr('pair-found','Rings found','found',[5,6],{dp:'android',caption:'Tap a ring to select it. Rings are listed by signal, strongest first, as now.'});
+pairScr('pair-none','No ring found','none',[10],{caption:'After about 20 seconds with no ring the tips turn into a short list.'});
+pairScr('pair-denied','Permission refused','denied',[],{caption:'The app already shows this message. The button is new.'});
+pairScr('pair-connecting','Connecting','connecting',[],{caption:'The ring was chosen. Both buttons wait until the link is up.'});
+
+/* ---------- Today ---------- */
+function tilesFor(v){
+ const empty=v.empty,t=dayData(0);const hr=t.hr.map(p=>p[1]),hv=t.hrv.map(p=>p[1]),tp=t.tmp.map(p=>p[1]);
+ const T4=[['heart','Avg heart rate',empty?'--':'71','bpm',hr,null],['pulse','Avg HRV',empty?'--':'52','ms',hv,null],['temp','Skin temp',empty?'--':'33.4','°C',tp,empty?null:'+0.2 °C vs usual'],['steps','Steps',empty?'--':'1,240','',[0,0,0,0,0,0,210,380,650],null]];
+ return`<div class="grid2" role="group" aria-label="Today so far">${T4.map(([i,l,v2,u,sp,nt],k)=>`<button class="blk" data-go="${empty?'day-empty':'day'}" style="display:flex;flex-direction:column;gap:2px"><span class="row between" style="width:100%">${chip(i,36)}${!empty?(k===3?sparkBars(sp):spark(sp)):''}</span><span class="num m" style="margin-top:12px">${v2}${u?`<span class="unit">${u}</span>`:''}</span><span class="lab">${l}</span>${nt?`<span class="meta small-t">${nt}</span>`:''}</button>`).join('')}</div>`}
+function todayParts(v={}){
+ const link=v.link||'connected',empty=v.empty,lost=v.lost,syncing=v.syncing,live=v.live;
+ const hr=live?68:null;
+ const score=v.learning?71:78,lab=v.learning?'Fair':'Good';
+ const hero=empty
+  ?`<div class="blk amber">${D(9,true)}<div class="row"><b style="font-size:18px">Recovery</b><span class="tag">Experimental</span></div><div style="margin:8px 0 4px">${gauge(null,'No score yet',180)}</div><p style="margin:8px 0 0;font-size:16px">Wear your ring to bed. If it records the night, an experimental score appears here. It hasn't been checked against a real night.</p></div>`
+  :`<div class="blk amber">${D(9,true)}<div class="row" style="gap:8px"><b style="font-size:18px">Recovery</b><span class="tag">Experimental</span><button class="xbtn" data-go="recovery-info" aria-label="What is the recovery score?" style="width:44px;height:44px;background:rgba(17,17,17,.12);color:#111">${ic('info',22)}</button></div><button style="display:block;width:100%" data-go="sleep" aria-label="Recovery ${score}, ${lab}, experimental. Open sleep."><span style="display:block;margin:2px 0 0">${gauge(score,lab,190)}</span><span style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px;text-align:center">${[['moon','7 h 12 min','Sleep'],['pulse','+4 ms','HRV vs usual'],['heart','-2 bpm','Low HR vs usual']].map(([i,val,l])=>`<span style="display:flex;flex-direction:column;align-items:center;gap:2px">${ic(i,22)}<b style="font-size:17px">${val}</b><span style="font-size:12px;font-weight:600">${l}</span></span>`).join('')}</span></button></div>`;
+ const learn=v.learning?`<div class="blk" style="margin-top:12px"><div class="row" style="margin-bottom:10px">${chip('sync',34)}<span class="grow"><b style="display:block">Learning your baseline</b>${scribble(120)}</span><b>2/3 nights</b></div><div class="prog" role="progressbar" aria-valuenow="2" aria-valuemax="3" aria-label="Baseline nights"><i class="on"></i><i class="on"></i><i></i></div><p style="margin:10px 0 0;font-size:15px">One more night to go.</p></div>`:'';
+ const msg=v.msg?`<div class="msg err" style="margin-top:10px">${ic('warn',22)}<div><b>${v.msg}</b>${v.sub?`<div class="meta" style="margin-top:2px">${v.sub}</div>`:''}</div></div>`:'';
+ const first=v.first?`<div class="msg" style="margin-top:10px">${ic('info',22)}<div><b>First sync reads everything the ring still holds.</b><div class="meta" style="margin-top:2px">It can take a few minutes. Keep the ring close to your phone.</div></div></div>`:'';
+ const pull=syncing?`<div class="row" style="justify-content:center;color:var(--muted);font-weight:700;font-size:14px;margin:-2px 0 6px"><span class="spin">${ic('sync',18)}</span>Syncing…</div>`:'';
+ const hdr=`${pull}<div class="row between" style="padding:4px 4px 0"><div><h1 class="h1 disp" style="margin:0">Good morning</h1></div>${linkChip(link)}</div>${msg}${first}<div style="margin-top:14px">${hero}</div>${learn}`;
+ const sec=`<div class="shd"><h2 class="h2 disp">Today</h2>${D(4)}</div>`;
+ const live2=`<div style="display:grid;grid-template-columns:6fr 4fr;gap:12px;margin-top:12px;align-items:stretch">
+  <div class="blk" style="padding:14px 8px 12px;text-align:center"><div style="display:flex;justify-content:center">${dial(hr,40,160,148)}</div><div style="margin-top:-80px;height:60px"><span class="num m">${hr??'--'}${hr?'<span class="unit">bpm</span>':''}</span><div class="meta small-t" style="margin-top:2px">${live?'Live':'Heart rate'}</div></div><button class="tbtn" style="margin-top:14px" ${lost?'disabled':'data-act="live"'}>${ic(live?'x':'heart',18)}${live?'Stop':'Measure'}</button></div>
+  <button class="blk" data-go="${lost?'battery-wait':'battery'}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px 8px">${battRing(lost?null:64,false,96)}<span class="meta" style="text-align:center;color:var(--ink);font-weight:700">${lost?'Ring battery':'3 d 20 h left'}</span>${lost?'':D(15)}</button>
+ </div>`;
+ const acts=`<button class="btn" style="margin-top:16px" ${lost||syncing?'disabled':'data-act="sync"'}><span class="${syncing?'spin':''}">${ic('sync',20)}</span>${syncing?'Syncing':'Sync'}</button><div style="text-align:center;margin-top:4px"><button class="tbtn" ${lost?'disabled':'data-go="breathe"'}>${ic('wind',20)}Breathwork</button></div>`;
+ const foot=`<p class="meta" style="text-align:center;margin:16px 0 0">${empty?'No data yet':lost?'Last reading 03:10':'Last reading 07:42'}</p>`;
+ return{hdr,sec,tiles:tilesFor(v),live:live2,acts,foot};
+}
+function todayBody(v={}){const p=todayParts(v);return p.hdr+p.sec+p.tiles+p.live+p.acts+p.foot}
+const todayScr=(id,title,v,o={})=>reg({id,title,group:'Today',dp:'ios',...o,render:()=>({tab:'today',body:todayBody({...v,syncing:v.syncing||(id==='today'&&S.syncing),live:id==='today'?S.live:v.live})})});
+todayScr('today','Today',{},{dps:['ios','android'],decisions:[4,9,15],caption:'Same order as today. Tap the recovery block for Sleep, a tile for the day drawer, the battery for its drawer. Sync and Measure work here.'});
+todayScr('today-learning','Learning the baseline',{learning:true},{decisions:[10],caption:'Until three nights are recorded the app shows a score and a progress bar. Nothing is hidden.'});
+todayScr('today-empty','No data yet',{empty:true,link:'connected'},{decisions:[10],caption:'A new ring with no records. Tiles show a dash and no chart, never a zero.'});
+todayScr('today-syncing','Syncing',{syncing:true},{caption:'The Sync button spins and is disabled while records come in. The ring reports no progress count, so none is drawn.'});
+todayScr('today-live','Live heart rate',{live:true},{caption:'Measure is running. The marker on the dial follows the ring. Critical battery mode may block this, and the app then says so.'});
+todayScr('today-lost','Lost connection',{lost:true,link:'connecting',msg:'Can\'t reach your ring. Is it nearby, and not connected to another phone?',sub:'Loophole keeps trying. Stored readings stay visible.'},{decisions:[4],caption:'The link chip, the message and the three disabled buttons are the app\'s own. The retry runs by itself.'});
+todayScr('today-failed','Sync failed',{msg:'Sync failed (timeout).'},{caption:'The error is named by type only, as now. No ring name is shown.'});
+
+reg({id:'first-sync',title:'First sync',group:'Pairing',dp:'ios',decisions:[],caption:'Right after pairing: the first sync reads everything the ring still holds. The notice is new, the rest is Today.',render:()=>({tab:'today',body:todayBody({empty:true,syncing:true,first:true})})});
+/* ---------- drawers on Today ---------- */
+const drawer=(id,title,base,o)=>reg({id,title,group:'Today',dp:'ios',sheet:true,fixed:true,base,...o});
+drawer('recovery-info','About the recovery score','today',{decisions:[9],caption:'Opens from a small info button on the recovery block (D9). Plain words about what the number is.',render:()=>({tab:'today',body:todayBody({}),sheet:{title:'Recovery',body:`<div class="blk amber" style="text-align:center">${gauge(78,'Good',160)}</div><div class="stack" style="margin-top:12px"><div class="blk"><b>Experimental</b><p class="meta" style="margin:4px 0 0;font-size:15px">A score from your own nights: how your lowest heart rate, HRV and skin temperature sit against your usual. It hasn't been checked against a real night.</p></div><div class="blk"><b>Needs three nights</b><p class="meta" style="margin:4px 0 0;font-size:15px">Until then it learns your baseline and the score is rough.</p></div><div class="blk"><b>Not for health decisions</b><p class="meta" style="margin:4px 0 0;font-size:15px">Loophole isn't a medical device.</p></div></div>`,pin:`<button class="btn" data-close>Done</button>`}})});
+const sampleFacts=['Lowest HR 52 bpm','HRV 58 ms','Skin 33.6 °C'].map(t=>`<span>${t}</span>`).join(''); /* public-ok: invented sample numbers */
+const lastSession='Last session: heart rate 74 → 66 bpm'; /* public-ok: invented sample numbers */
+function dayBody(off,empty){const d=dayData(off);const hr=d.hr,hv=d.hrv,tm=d.tmp;const stat=a=>{const v=a.map(p=>p[1]);return v.length?[Math.round(v.reduce((x,y)=>x+y,0)/v.length),Math.min(...v),Math.max(...v)]:null};
+ const xl=[[0,'00:00'],[6,'06:00'],[12,'12:00'],[18,'18:00']];
+ const card=(t,icon,arr,u,dg,key)=>{if(!arr.length)return'';const s=stat(arr);return`<div class="blk"><div class="row between" style="margin-bottom:6px"><span class="row" style="gap:10px">${chip(icon,30)}<b>${t}</b></span><span class="meta small-t">avg ${s[0].toFixed(dg)} · ${s[1].toFixed(dg)} to ${s[2].toFixed(dg)} ${u}</span></div>${lineChart({pts:arr,x0:0,x1:24,h:130,digits:dg,xl,gap:.34,scrub:'d'+key+off,label:t})}<div class="ro" data-ro="d${key}${off}">Touch the chart to read a value</div></div>`};
+ const sl=off===0?{dur:'7 h 12 min',w:'23:48 to 07:00'}:{dur:'6 h 51 min',w:'00:10 to 07:01'};
+ const st=d.steps.reduce((a,b)=>a+b,0);
+ if(empty)return`<div class="blk"><div class="row">${chip('moon',34)}<b>Last night · estimate</b></div><p class="meta" style="margin:8px 0 0;font-size:15px">No sleep found. Wear the ring overnight and sync in the morning.</p></div><div class="blk" style="margin-top:12px;text-align:center;padding:28px 16px"><b style="display:block;font-size:19px">Nothing here</b>${scribble(110)}<p style="margin:8px 0 0">No data from the ring for this day.</p></div>`;
+ return`<div class="stack"><div class="blk"><div class="row" style="margin-bottom:6px">${chip('moon',34)}<b class="grow">Last night · estimate</b></div><div class="num l">${sl.dur}</div><div class="meta">${sl.w}</div><div class="row" style="gap:16px;flex-wrap:wrap;margin-top:8px;font-weight:700;font-size:15px">${sampleFacts}</div></div>
+ ${card('Heart rate','heart',hr,'bpm',0,'hr')}${card('HRV (RMSSD)','pulse',hv,'ms',0,'hv')}${card('Skin temperature','temp',tm,'°C',1,'tp')}
+ ${st?`<div class="blk"><div class="row between" style="margin-bottom:6px"><span class="row" style="gap:10px">${chip('steps',30)}<b>Steps</b></span><span class="meta small-t">${fmt(st)} so far</span></div>${barChart({vals:d.steps,labels:d.steps.map((_,i)=>i%6===0?String(i).padStart(2,'0')+':00':null),noy:true,h:110,label:'Steps per hour'})}</div>`:''}</div>`}
+function dayHead(off){const today=off===0;return`<div class="grab"><i></i></div><div class="head"><h2 class="h2 disp" id="sh">${today?'Today':dayLab(off)}</h2><button class="xbtn" data-act="day-prev" aria-label="Previous day">${ic('l',22)}</button><button class="xbtn" ${today?'disabled style="opacity:.35"':'data-act="day-next"'} aria-label="Next day">${ic('r',22)}</button><button class="xbtn" data-close aria-label="Close">${ic('x',22)}</button></div>`}
+drawer('day','Day detail','today',{dps:['ios','android'],decisions:[7,8],caption:'Replaces the full page that Today opens now. Arrows step through days, as now. Touch a chart to read a value.',render:()=>({tab:'today',body:todayBody({}),sheet:{head:dayHead(S.dayOff),tall:true,body:dayBody(S.dayOff,false),pin:`<button class="btn" data-close>Done</button>`}})});
+drawer('day-empty','Day with no data','today',{caption:'A day with no records, from the same drawer.',render:()=>({tab:'today',body:todayBody({empty:true}),sheet:{head:dayHead(-3),tall:true,body:dayBody(-3,true),pin:`<button class="btn" data-close>Done</button>`}})});
+const battRows=[['bolt','Current draw','74.2 mA'],['bolt','Voltage','3.94 V'],['temp','Battery temperature','31 °C'],['batt','Cell capacity','24 mAh']]; /* public-ok: invented sample battery numbers */
+drawer('battery','Battery','today',{decisions:[15],caption:'Already a sheet in the app. Same rows, flat. The estimate says how it was worked out.',render:()=>({tab:'today',body:todayBody({}),sheet:{title:'Ring battery',body:`<div style="text-align:center;padding:4px 0 12px">${battRing(64,false,128)}<div class="num m" style="margin-top:10px">3 d 20 h left</div><div class="meta" style="margin-top:4px">Estimated from the last 15 min of battery readings</div></div><div class="stack" style="gap:8px">${battRows.map(([i,l,v])=>`<div class="blk row" style="padding:10px 14px">${chip(i,38)}<span class="grow lab">${l}</span><b style="font-size:19px">${v}</b></div>`).join('')}</div>`,pin:`<button class="btn" data-close>Done</button>`}})});
+drawer('battery-wait','Battery, no ring','today-lost',{caption:'With no link the sheet waits, as it does now.',render:()=>({tab:'today',body:todayBody({lost:true,link:'connecting'}),sheet:{title:'Ring battery',body:`<div style="text-align:center;padding:4px 0 12px">${battRing(null,false,128)}<div class="num m" style="margin-top:10px">Estimating…</div></div><div class="blk" style="text-align:center">Waiting for the ring…</div>`,pin:`<button class="btn" data-close>Done</button>`}})});
+function breatheBody(run){return`<div class="bsky"><div class="halo"></div><div class="orb ${run?'run':''}" id="orb">${run?'Breathe in':'Ready when you are'}</div></div><div class="blk" style="margin-top:8px;text-align:center"><div class="num l">${run?'62':'--'}<span class="unit">bpm</span></div><span class="meta">Heart rate</span>${run?'<div class="meta">2:14 left</div>':''}</div>${run?'':`<div class="seg" style="margin-top:12px" role="group" aria-label="Length">${[1,3,5].map(m=>`<button class="${S.breathLen===m?'on':''}" data-act="blen" data-m="${m}">${m} min</button>`).join('')}</div><p class="meta" style="text-align:center;margin:12px 0 0">${lastSession}</p>`}<p class="meta" style="text-align:center;margin:12px 0 0">Keep the ring on and your hand still.</p>`}
+drawer('breathe','Breathe','today',{decisions:[7],caption:'Breathwork was a full page. It is now a tall drawer over Today. Start is pinned at the bottom.',render:()=>({tab:'today',body:todayBody({}),sheet:{title:'Breathe',tall:true,body:breatheBody(false),pin:`<button class="btn" data-go="breathe-run">${ic('wind',20)}Start</button>`}})});
+drawer('breathe-run','Breathe, running','today',{caption:'The circle grows and shrinks over 11 seconds, as in the app. With reduced motion it stays still and the words change.',render:()=>({tab:'today',body:todayBody({}),sheet:{title:'Breathe',tall:true,body:breatheBody(true),pin:`<button class="btn" data-go="breathe">End session</button>`}})});
+
+/* screens, part 2: Sleep, Trends, Ring */
+const mkNight=i=>{const r=rng(11+i*3),dur=nightsH[i],s0=31-dur;const hr=[],hrv=[],rest=[];const n=Math.round(dur*6);for(let k=0;k<=n;k++){const t=s0+k/6,u=k/n,dip=Math.sin(Math.PI*Math.min(1,u*1.12));hr.push([t,Math.round(66-13*dip+(r()-.5)*4)]);hrv.push([t,Math.round(38+24*dip+(r()-.5)*7)]);if(r()<.17&&k>2)rest.push(k/n)}return{s0,e:31,dur,hr,hrv,rest}};
+const stepper=()=>{const i=S.sleepIdx;return`<div class="row" style="gap:2px"><button class="xbtn" ${i>0?'data-act="night-prev"':'disabled style="opacity:.35"'} aria-label="Previous night">${ic('l',22)}</button><b style="min-width:84px;text-align:center;font-size:16px">${dayLab(i-13)}</b><button class="xbtn" ${i<13?'data-act="night-next"':'disabled style="opacity:.35"'} aria-label="Next night">${ic('r',22)}</button></div>`};
+const xlNight=n=>[1,2,3,4].map(k=>{const t=n.s0+(n.e-n.s0)*k/5;return[t,hm(t)]});
+function sleepParts(){const i=S.sleepIdx,n=mkNight(i),ready=i>=3;const mins=Math.round(n.dur*60);const dl=(v,u,dg=0)=>ready?`<div class="meta small-t" style="margin-top:2px">${v>=0?'+':'-'}${Math.abs(v).toFixed(dg)} ${u} vs usual</div>`:'';
+ const tl=n.rest.map(f=>`<i style="left:${(f*100).toFixed(1)}%;width:1.6%"></i>`).join('');
+ const sl=n.s0>=24?n.s0-24:n.s0;
+ return{head:`<div class="row between"><h1 class="h1 disp" style="margin:0">Sleep</h1>${stepper()}</div>
+ `,hero:`<div class="blk amber" style="margin-top:14px">${D(1,true)}<div class="num xl" style="font-size:64px;margin:0 0 4px">${Math.floor(mins/60)}<span class="unit" style="font-size:22px;color:#111">h</span> ${mins%60}<span class="unit" style="font-size:22px;color:#111">min</span></div><div style="font-weight:800;font-size:18px">Time asleep</div><div style="font-weight:600;margin-bottom:12px">${hm(n.s0)} to ${hm(n.e)} · estimate</div><div class="tl" role="img" aria-label="Sleep timeline, restless moments in amber">${tl}</div><div class="legend"><span><i style="background:#111"></i>Still</span><span><i style="background:#111;position:relative;overflow:hidden"><b style="position:absolute;left:4px;top:0;bottom:0;width:6px;background:var(--amber);display:block"></b></i>Restless</span></div></div>
+ `,grid:`<div class="grid2" style="margin-top:12px">${[['Lowest HR','52','bpm',-2,'bpm',0],['HRV','58','ms',4,'ms',0],['Skin temp','33.6','°C',.2,'°C',1],['Restless','14','%',null]].map(([l,v,u,dv,du,dg])=>`<div class="blk"><div class="num m">${v}<span class="unit">${u}</span></div><div class="lab">${l}</div>${dv!=null?dl(dv,du,dg):''}</div>`).join('')}</div>
+ `,charts:`<div class="shd" style="margin-top:20px"><h2 class="h2 disp">Overnight</h2>${D(8)}</div>
+ <div class="stack">
+ <button class="blk" data-go="sleep-chart" data-key="hr"><div class="row" style="margin-bottom:6px">${chip('heart',30)}<b class="grow">Heart rate overnight</b>${ic('r',20,'chev')}</div>${lineChart({pts:n.hr,x0:n.s0,x1:n.e,h:124,xl:xlNight(n),base:ready?56:null,gap:.34,label:'Heart rate overnight'})}</button>
+ <button class="blk" data-go="sleep-chart" data-key="hrv"><div class="row" style="margin-bottom:6px">${chip('pulse',30)}<b class="grow">HRV overnight</b>${ic('r',20,'chev')}</div>${lineChart({pts:n.hrv,x0:n.s0,x1:n.e,h:124,xl:xlNight(n),base:ready?54:null,gap:.34,label:'HRV overnight'})}</button>
+ <div class="blk"><div class="row" style="margin-bottom:6px">${chip('moon',30)}<b class="grow">Last nights</b><button class="tbtn" data-go="sleep-nights">All nights${ic('r',16)}</button></div>${barChart({vals:nightsH,labels:nightsH.map((_,k)=>wk[(new Date(2026,11,3+k-13).getDay()+6)%7][0]),sel:i,pick:true,h:128,yf:v=>Math.round(v)+'h',ticks:[0,4,8],max:9,label:'Hours asleep, last 14 nights'})}<div class="meta small-t" style="margin-top:6px">Tap a bar to open that night.</div></div></div>
+ `,foot:`<p class="meta" style="margin:16px 4px 0">Estimated from how still you were. Not checked on a real night.</p><button class="tbtn" data-go="sleep-how" style="margin:4px 0 0 -12px">How it works</button>`}}
+function sleepBody(){const p=sleepParts();return p.head+'<div style="margin-top:14px"></div>'+p.hero+p.grid+p.charts+p.foot}
+reg({id:'sleep',title:'Sleep',group:'Sleep',dp:'android',dps:['android','ios'],decisions:[1,8],caption:'Time asleep, timeline, the four numbers, two overnight charts and the night picker. Charts are always drawn. Tap one for its drawer.',render:()=>({tab:'sleep',body:sleepBody()})});
+reg({id:'sleep-empty',title:'Sleep, no nights yet',group:'Sleep',dp:'ios',decisions:[10],caption:'Four steps, as in the app now, on flat blocks. One hand-drawn underline.',render:()=>({tab:'sleep',body:`<h1 class="h1 disp" style="margin:0 0 20px">Sleep</h1><div class="blk amber" style="text-align:center;padding:28px 16px"><div class="chip" style="width:92px;height:92px;background:#111;color:var(--amber)">${ic('moon',52)}</div><div class="h2 disp" style="margin-top:14px;font-size:34px">No nights yet</div><div style="margin-top:6px;color:#111">${scribble(120)}</div></div><div class="stack" style="margin-top:14px">${[['batt','Charge the ring before bed'],['hand','Wear it snugly on your finger'],['phone','Keep the ring near your phone when you want to sync'],['sunrise','Open the app in the morning to sync your night']].map(([i,t],k)=>`<div class="blk row">${chip(i,40)}<span class="grow" style="font-size:16px;font-weight:600">${t}</span><b class="meta">${k+1}</b></div>`).join('')}</div>`})});
+function chartDrawerBody(key){const n=mkNight(S.sleepIdx),isHr=key==='hr',pts=isHr?n.hr:n.hrv,vals=pts.map(p=>p[1]),avg=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length),lo=Math.min(...vals),hi=Math.max(...vals);const u=isHr?'bpm':'ms';
+ return`<div class="blk">${lineChart({pts,x0:n.s0,x1:n.e,h:220,xl:xlNight(n),base:isHr?56:54,gap:.34,scrub:'sc',label:isHr?'Heart rate overnight':'HRV overnight',unit:u})}<div class="ro" data-ro="sc" style="font-size:18px;margin-top:6px">Touch the chart to read a value</div></div>
+ <div class="grid2" style="margin-top:12px;grid-template-columns:repeat(3,1fr);gap:8px">${[['Lowest',lo],['Average',avg],['Highest',hi]].map(([l,v])=>`<div class="blk" style="padding:12px"><div class="num m">${v}<span class="unit">${u}</span></div><div class="lab">${l}</div></div>`).join('')}</div>
+ <div class="blk" style="margin-top:12px"><b>Your usual</b><p class="meta" style="margin:4px 0 0;font-size:15px">The dashed line is your usual ${isHr?'lowest heart rate':'HRV'} from earlier nights, ${isHr?'56':'54'} ${u}. It appears once three nights are recorded.</p></div>`}
+reg({id:'sleep-chart',title:'Overnight chart',group:'Sleep',dp:'ios',sheet:true,fixed:true,base:'sleep',decisions:[8],caption:'Tap a chart on Sleep and this opens. Touch and drag to read any point. The same drawer serves heart rate and HRV.',render:()=>({tab:'sleep',body:sleepBody(),sheet:{title:S.chartKey==='hrv'?'HRV overnight':'Heart rate overnight',tall:true,body:chartDrawerBody(S.chartKey),pin:`<button class="btn" data-close>Done</button>`}})});
+reg({id:'sleep-nights',title:'All nights',group:'Sleep',dp:'ios',sheet:true,fixed:true,base:'sleep',caption:'The last 14 nights as a list. Tap a night to open it.',render:()=>({tab:'sleep',body:sleepBody(),sheet:{title:'All nights',tall:true,body:`<div class="stack" style="gap:8px">${nightsH.map((h,k)=>({h,k})).reverse().map(({h,k})=>`<button class="item ${k===S.sleepIdx?'sel':''}" data-act="night-open" data-i="${k}" ><span class="grow"><b>${dayLab(k-13)}</b><span>${hm(31-h)} to 07:00</span></span><b style="font-size:20px">${Math.floor(h)} h ${Math.round((h%1)*60)} min</b></button>`).join('')}</div>`,pin:`<button class="btn" data-close>Done</button>`}})});
+reg({id:'sleep-how',title:'How sleep is estimated',group:'Sleep',dp:'ios',sheet:true,fixed:true,base:'sleep',decisions:[7],caption:'The footnote that sits under the charts today becomes a drawer, with the same words.',render:()=>({tab:'sleep',body:sleepBody(),sheet:{title:'How sleep is estimated',body:`<div class="stack"><div class="blk"><b>From stillness</b><p class="meta" style="margin:4px 0 0;font-size:15px">Sleep is estimated from how still you were while the ring had a heart rate.</p></div><div class="blk"><b>Not checked on a real night</b><p class="meta" style="margin:4px 0 0;font-size:15px">This hasn't been checked against a real night. There are no sleep stages.</p></div><div class="blk"><b>The dashed line</b><p class="meta" style="margin:4px 0 0;font-size:15px">It is your usual value from earlier nights.</p></div></div>`,pin:`<button class="btn" data-close>Done</button>`}})});
+
+/* ---------- Trends ---------- */
+const lastDays=n=>Array.from({length:n},(_,i)=>{const d=new Date(2026,11,3-(n-1-i));return{d,l:`${d.getDate()}/${d.getMonth()+1}`,w:wk[(d.getDay()+6)%7]}});
+function trendDef(k){return({hr:{t:'Lowest heart rate',u:'bpm',i:'heart',dg:0},hrv:{t:'Overnight HRV',u:'ms',i:'pulse',dg:0},temp:{t:'Skin temperature',u:'°C',i:'temp',dg:1},sleep:{t:'Sleep',u:'hours',i:'moon',dg:1},steps:{t:'Steps',u:'',i:'steps',dg:0},wear:{t:'Time wearing the ring',u:'hours',i:'clock',dg:1}})[k]}
+function trendChart(k,days,h=124,scrub){const dd=T[days][k],ds=lastDays(days);const bar=k==='steps'||k==='wear';
+ if(bar)return barChart({vals:dd,labels:ds.map((x,i)=>days===7?x.w.slice(0,2):(i%5===0?x.d.getDate():null)),h,noy:k==='steps',yf:k==='wear'?v=>Math.round(v)+'h':null,ticks:k==='wear'?[0,12,24]:null,max:k==='wear'?26:null,label:trendDef(k).t});
+ return lineChart({pts:dd.map((v,i)=>[i,v]),x0:0,x1:days-1,h,digits:trendDef(k).dg,xl:ds.map((x,i)=>[i,x.l]).filter((_,i)=>days===7?i%2===0:i%7===0),gap:1.5,scrub,label:trendDef(k).t,fx:i=>{const q=ds[Math.round(i)];return q.w+' '+q.l},unit:trendDef(k).u})}
+function trendsBody(empty){const days=S.days;
+ const head=`<div class="row between"><h1 class="h1 disp" style="margin:0">Trends</h1>${D(8)}<div class="seg" style="min-width:140px" role="group" aria-label="Range"><button class="${days===7?'on':''}" data-act="range" data-n="7">7 d</button><button class="${days===30?'on':''}" data-act="range" data-n="30">30 d</button></div></div>`;
+ if(empty)return`${head}<p style="margin:16px 4px">Nightly trends appear after a few nights wearing the ring.</p><div style="text-align:center;padding:6px 0 0">${scribble(120)}</div><div class="shd"><h2 class="h2 disp">Steps</h2></div><div class="blk"><div class="row" style="margin-bottom:6px">${chip('steps',30)}<b class="grow">Steps</b></div>${trendChart('steps',days)}</div>`;
+ return`${head}<div class="stack" style="margin-top:14px">${['hr','hrv','temp','sleep','steps','wear'].map((k,j)=>{const d=trendDef(k),v=T[days][k],avg=v.reduce((a,b)=>a+b,0)/v.length;return`<button class="blk" data-go="trend-chart" data-key="${k}"><div class="row" style="margin-bottom:6px">${chip(d.i,30)}<b class="grow">${d.t}</b><span class="meta small-t">${d.u?'avg '+avg.toFixed(d.dg)+' '+d.u:'avg '+fmt(avg)+' a day'}</span>${ic('r',20,'chev')}</div>${trendChart(k,days)}</button>`}).join('')}</div>`}
+reg({id:'trends',title:'Trends, 7 days',group:'Trends',dp:'ios',decisions:[4,8],caption:'Every chart is drawn, no tap needed. 7 d and 30 d work. Tap a chart for its drawer.',render:()=>({tab:'trends',body:trendsBody(false)})});
+reg({id:'trends-30',title:'Trends, 30 days',group:'Trends',dp:'ios',caption:'Same blocks over 30 days. Steps and wear time are bars, the rest lines.',render:()=>{S.days=30;return{tab:'trends',body:trendsBody(false)}}});
+reg({id:'trends-empty',title:'Trends, no nights yet',group:'Trends',dp:'ios',decisions:[10],caption:'The app\'s own sentence, then the steps chart, which needs no nights.',render:()=>({tab:'trends',body:trendsBody(true)})});
+reg({id:'trend-chart',title:'Trend detail',group:'Trends',dp:'android',sheet:true,fixed:true,base:'trends',decisions:[8],caption:'One drawer for every trend chart: big chart, lowest, average and highest, and the days as a list.',render:()=>{const k=S.chartKey&&T[7][S.chartKey]&&['hr','hrv','temp','sleep','steps','wear'].includes(S.chartKey)?S.chartKey:'hr',d=trendDef(k),days=S.days,v=T[days][k],ds=lastDays(days);const avg=v.reduce((a,b)=>a+b,0)/v.length;const f=x=>d.dg?x.toFixed(d.dg):fmt(Math.round(x));
+ return{tab:'trends',body:trendsBody(false),sheet:{title:d.t,tall:true,body:`<div class="blk">${trendChart(k,days,220,'tc')}<div class="ro" data-ro="tc" style="font-size:18px;margin-top:6px">${k==='steps'||k==='wear'?'Bars show each day':'Touch the chart to read a value'}</div></div><div class="grid2" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">${[['Lowest',Math.min(...v)],['Average',avg],['Highest',Math.max(...v)]].map(([l,x])=>`<div class="blk" style="padding:12px"><div class="num m" style="font-size:${k==='steps'?'26px':'34px'}">${f(x)}</div><div class="lab">${l}</div></div>`).join('')}</div><div class="shd" style="margin-top:20px"><h3 class="h3">Days</h3></div><div class="stack" style="gap:6px">${ds.map((x,i)=>({x,i})).reverse().slice(0,10).map(({x,i})=>`<div class="blk row between" style="padding:10px 14px;border-radius:16px"><span class="lab">${x.w} ${x.l}</span><b>${f(v[i])}${d.u?` <span class="unit">${d.u}</span>`:''}</b></div>`).join('')}</div>`,pin:`<button class="btn" data-close>Done</button>`}}}});
+
+/* ---------- Ring ---------- */
+const modes=[['turbo','Turbo','Chill and Critical both off.'],['chill','Chill','Chill on, Critical off.'],['critical','Critical battery','Critical on. The ring may refuse live heart rate.']];
+function ringBody(lost){const droid=S.platform==='android'||S.platform==='ipad'&&false;const a=S.platform==='android';
+ return`<div class="row" style="gap:14px;padding-top:4px"><span class="chip" style="width:56px;height:56px;background:#111;color:var(--amber)">${ringGlyph(34)}</span><div class="grow"><h1 class="h1 disp" style="margin:0;font-size:32px">Your ring</h1><div class="meta" style="margin-top:2px">Finish 03 · Size 9</div></div></div>
+ <div class="row" style="gap:8px;margin:14px 0 4px;flex-wrap:wrap">${lost?`<span class="pill amber pulse">${ic('bt',16)}Not connected</span>`:`<span class="pill lime">${ic('bt',16)}Connected</span>`}<span class="pill">${ic('info',16)}FW 4.2.0</span></div>
+ ${lost?`<div class="msg err" style="margin-top:10px">${ic('warn',22)}<div><b>Can't reach your ring. Is it nearby, and not connected to another phone?</b><div class="meta" style="margin-top:2px">Loophole keeps trying.</div></div></div>`:''}
+ <button class="blk" data-go="${lost?'battery-wait':'battery'}" style="margin-top:12px;text-align:center;padding:20px">${battRing(lost?null:64,false,132)}<div class="meta" style="margin-top:10px;color:var(--ink);font-weight:700">${lost?'Waiting for the ring':'3 d 20 h left · tap the ring for details'}</div></button>
+ <div class="shd"><h2 class="h2 disp">Battery mode</h2></div>
+ <div class="seg" role="radiogroup" aria-label="Battery mode">${modes.map(([k,l])=>`<button class="${S.mode===k?'on':''}" role="radio" aria-checked="${S.mode===k}" data-act="mode" data-m="${k}" ${lost?'disabled style="opacity:.5"':''}>${l==='Critical battery'?'Critical':l}</button>`).join('')}</div>
+ <p class="meta" style="margin:8px 4px 0">${modes.find(m=>m[0]===S.mode)[2]}</p>
+ <div class="shd"><h2 class="h2 disp">Sensors &amp; sharing</h2></div>
+ <div class="stack" style="gap:8px">
+ ${row('heart','Blood oxygen (SpO2)','Sends the command Gadgetbridge uses for SpO2 sensing. Untested here.',sw(S.spo2,'spo2'))}
+ ${a?row('share','Health Connect','Writes heart rate, HRV, SpO2, steps and sleep, for other apps to use. Untested.',sw(S.health,'health')):''}
+ ${a?row('bolt','Run in the background',S.bg?'Allowed by Android. Syncing overnight is untested.':'Ask Android to let Loophole run with the screen off. Untested overnight.',sw(S.bg,'bg')):''}
+ </div>
+ <div class="shd"><h2 class="h2 disp">More</h2></div>
+ <div class="stack" style="gap:8px">
+ ${row('log','Ring activity log','',ic('r',20,'chev'),'activity')}
+ ${row('share','Export my data (14,820 readings)','',ic('r',20,'chev'),null)}
+ ${a?row('widget','Add widget to home screen','',ic('r',20,'chev'),'widget'):''}
+ ${row('sync','Sync now','',lost?'':ic('r',20,'chev'),null,lost?'dis':'')}
+ ${row('half','Appearance','System',`${D(3)}${ic('r',20,'chev')}`,'appearance')}
+ ${row('info','About Loophole','',`${D(11)}${ic('r',20,'chev')}`,'about')}
+ ${row('swap','Use a different ring','',ic('r',20,'chev'),'ring-forget','danger')}
+ </div>
+ <p class="meta" style="margin:20px 4px 0">Loophole talks to your ring directly over Bluetooth. No account and no server. Your readings stay in this app.</p>`}
+reg({id:'ring',title:'Ring',group:'Ring',dp:'android',dps:['android','ios'],decisions:[3,11],caption:'The Ring tab, in its current order. On iPhone the Android-only rows (Health Connect, background, widget) are not shown, as now.',render:()=>({tab:'ring',body:ringBody(false)})});
+reg({id:'ring-lost',title:'Ring, not connected',group:'Ring',dp:'android',decisions:[],caption:'No link: the chip says so, the app\'s message appears, the battery waits, mode buttons and Sync are off.',render:()=>({tab:'ring',body:ringBody(true)})});
+reg({id:'ring-forget',title:'Forget this ring',group:'Ring',dp:'ios',fixed:true,base:'ring',dialog:true,decisions:[],caption:'The system dialog with the app\'s own words. Stored readings are kept.',render:()=>({tab:'ring',body:ringBody(false),dialog:`<div class="dlg" role="alertdialog" aria-label="Forget this ring?"><div class="tx"><b>Forget this ring?</b><span>Readings already stored in the app are kept.</span></div><div class="bt"><button data-close>Cancel</button><button data-go="pair-scanning">Forget</button></div></div>`})});
+reg({id:'activity',title:'Ring activity',group:'Ring',dp:'ios',sheet:true,fixed:true,base:'ring',decisions:[7],caption:'The activity log was a page. Simple shows the events the project knows. All adds the rest.',render:()=>({tab:'ring',body:ringBody(false),sheet:{head:`<div class="grab"><i></i></div><div class="head"><h2 class="h2 disp" id="sh">Ring activity</h2><button class="tbtn" data-act="evall">${S.evAll?'Simple':'All'}</button><button class="xbtn" data-close aria-label="Close">${ic('x',22)}</button></div>`,tall:true,body:`<p class="meta" style="margin:0 4px 12px;font-size:15px">What most of these mean hasn't been checked.</p><div class="stack" style="gap:6px">${(S.evAll?eventsAll:events).map(([n,d,t])=>`<div class="blk row between" style="padding:10px 14px;border-radius:16px"><b>${n}</b><span class="meta">${d} ${t}</span></div>`).join('')}</div>`,pin:`<button class="btn" data-close>Done</button>`}})});
+reg({id:'appearance',title:'Appearance',group:'Ring',dp:'ios',sheet:true,fixed:true,base:'ring',decisions:[3],caption:'New. Today the app is dark only. Choose System, Light or Dark. The choice applies at once, so try it.',render:()=>({tab:'ring',body:ringBody(false),sheet:{title:'Appearance',body:`<div class="stack" style="gap:8px">${[['system','System','Follows your phone'],['light','Light','White ground'],['dark','Dark','Black ground']].map(([k,l,s])=>`<button class="item ${S.appear===k?'sel':''}" role="radio" aria-checked="${S.appear===k}" data-act="appear" data-v="${k}"><span class="grow"><b>${l}</b><span>${s}</span></span>${S.appear===k?ic('check',24):''}</button>`).join('')}</div>`,pin:`<button class="btn" data-close>Done</button>`}})});
+reg({id:'about',title:'About',group:'Ring',dp:'ios',sheet:true,fixed:true,base:'ring',decisions:[10,11,17,18],caption:'New. The standard About: icon and name, version and build, one sentence, who made it, privacy, feedback, licences and the source. Reached from the Ring tab, where Loophole keeps its settings.',render:()=>({tab:'ring',body:ringBody(false),sheet:{title:'About',tall:true,body:`<div style="text-align:center;padding:0 0 12px">${appicon(88,'mask')}<h2 class="disp" style="margin:16px 0 6px;font-size:44px;font-weight:900"><span class="ringmark">Loophole${pinkRing}</span></h2><div class="row" style="justify-content:center;gap:10px"><b>Version 1.0.0 (1)</b><span class="tag">Alpha</span></div><p style="margin:12px 8px 12px">Use your Ring AIR without the vendor app or an account.</p><div style="font-size:18px;font-weight:700">Made by <a href="https://sahilsaleem.com" target="_blank" rel="noopener" style="font-weight:800">Sahil Saleem</a> ↗</div><div style="margin-top:2px;color:var(--ink)">${handLine(150)}</div></div><div class="stack" style="gap:8px;margin-top:8px">${row('shield','Privacy policy','What stays on your phone',`${D(18)}${ic('r',20,'chev')}`,'privacy')}${row('mail','Send feedback','Opens your mail app','<b style="font-size:20px">↗</b>',null)}${row('file','Open-source licences','GPL-3.0-or-later and the libraries it uses',ic('r',20,'chev'),'licences')}<a class="item" href="https://github.com/SahilUX/loophole" target="_blank" rel="noopener"><span class="chip" style="width:40px;height:40px">${GH}</span><span class="grow"><b>GitHub</b><span>SahilUX/loophole</span></span><b style="font-size:20px">↗</b></a></div><p class="meta" style="margin:16px 4px 0;font-size:14px">Not affiliated with or endorsed by Ultrahuman. Not a medical device.</p>`,pin:`<button class="btn" data-close>Done</button>`}})});
+reg({id:'privacy',title:'Privacy policy',group:'Ring',dp:'ios',sheet:true,fixed:true,base:'about',decisions:[7,18],caption:'The policy as a drawer, so it reads with no internet. It restates the README\'s "Where your data goes". Wording for Sahil to approve.',render:()=>({tab:'ring',body:ringBody(false),sheet:{title:'Privacy policy',back:'about',tall:true,body:`<div class="stack" style="gap:22px">${[['No server','Loophole has no server and no code that sends data to one. There is no account.'],['Where readings live','Readings are stored in the app. The app asks the system to leave them out of cloud backups and phone-to-phone transfers.'],['When they leave','Readings leave the app only when you export the CSV, or turn on Health Connect on Android. What happens to them after that is up to the app that gets them.'],['Permissions','A release build asks for no internet and no location permission.'],['Your ring','The app keeps your ring\'s Bluetooth name, which holds its hardware address, in its own settings.']].map(([h,t])=>`<div><h3 class="h3">${h}</h3><p style="margin:4px 0 0;font-size:16px">${t}</p></div>`).join('')}</div>`,pin:`<button class="btn" data-go="ring">Done</button>`}})});
+reg({id:'licences',title:'Open-source licences',group:'Ring',dp:'ios',sheet:true,fixed:true,base:'about',decisions:[7],caption:'Flutter\'s licence page was a full page. It opens as a drawer from About.',render:()=>({tab:'ring',body:ringBody(false),sheet:{title:'Open-source licences',back:'about',tall:true,body:`<p class="meta" style="margin:0 4px 12px;font-size:15px">Loophole is GPL-3.0-or-later. The app builds this list from the licences of everything inside it.</p><div class="stack" style="gap:8px">${[['Loophole','GPL-3.0-or-later'],['Dart and Flutter packages','MIT, BSD or Apache-2.0'],['Native Android libraries','Apache-2.0, BSD-3-Clause, MIT or CC0'],['Native iOS libraries','As published with each one'],['Archivo (font)','Added by this redesign']].map(([n,l])=>`<div class="row between" style="gap:12px;align-items:flex-start"><b style="flex:1">${n}</b><span class="meta" style="flex:1;text-align:right">${l}</span></div>`).join('')}</div>`,pin:`<button class="btn" data-go="ring">Done</button>`}})});
+
+/* screens, part 3: brand, cards, icon, widget, iPad */
+const swatch=(c,ink,l,role)=>`<div style="background:${c};color:${ink}"><span>${l}</span><span style="font-weight:600;font-size:11px">${role}</span></div>`;
+reg({id:'brand',title:'Brand and type',group:'Foundations',dp:'ios',decisions:[1,3,12],tabs:false,caption:'The H system applied to Loophole: one accent, pure white or black ground, Archivo, and hand-drawn marks instead of handwriting.',render:()=>({tabs:false,body:`
+ <div style="padding-top:6px">${appicon(56,'mask')}<h1 class="h1 disp" style="margin:12px 0 4px;font-size:48px">Loophole, in the H system</h1><p class="meta" style="margin:0 0 16px">Design review only. Invented data throughout.</p></div>
+ <div class="blk amber" style="min-height:120px;display:flex;flex-direction:column;justify-content:flex-end">${D(1,true)}<div class="num l">Amber</div><div style="font-weight:700">The one accent. #FFB000, with #111 text on it, never white.</div></div>
+ <div class="shd"><h2 class="h2 disp">Colours, and the job of each</h2></div>
+ <div class="swatches">${swatch('#FFB000','#111','Amber','accent')}${swatch('#111','#fff','Black','ink, ground')}${swatch('#C6E33A','#111','Lime','Connected')}${swatch('#1F35C9','#fff','Cobalt','links')}${swatch('#FF2E88','#111','Pink','marks')}</div>
+ <p class="meta" style="margin:10px 4px 0">Amber fills a primary stat, a selected row and the tab marker, with #111 on top. Never amber text on white, never white text on amber or lime. Lime only for the Connected chip. Cobalt for links and focus on white. Pink only for small hand-drawn marks, never behind text.</p>
+ <div class="shd"><h2 class="h2 disp">Light and dark</h2>${D(3)}</div>
+ <div class="grid2"><div style="background:#fff;color:#111;border-radius:22px;padding:14px"><div class="num m" style="color:#111">78</div><div style="font-weight:700">Light, #FFFFFF</div><div style="font-size:13px;margin-top:4px">White ground, never cream</div></div><div style="background:#111;color:#fff;border-radius:22px;padding:14px"><div class="num m" style="color:#ffb000">78</div><div style="font-weight:700">Dark, #111111</div><div style="font-size:13px;margin-top:4px">Amber stays amber</div></div></div>
+ <div class="shd"><h2 class="h2 disp">Type</h2>${D(12)}</div>
+ <div class="blk specimen"><div class="disp" style="font-size:52px">Good morning</div><div class="meta">Archivo 900, width 62: headings and numbers</div><div class="num xl" style="font-size:78px;margin-top:8px">52<span class="unit">ms</span></div><div style="font-size:17px;margin-top:8px">Sleep is estimated from how still you were. Short, plain sentences in sentence case.</div><div class="meta">Archivo regular: everything you read. No handwritten type anywhere.</div></div>
+ <div class="shd"><h2 class="h2 disp">Hand-drawn marks</h2>${D(10)}</div>
+ <div class="blk row" style="gap:22px;flex-wrap:wrap;color:var(--ink)">${scribble(110)}<span class="ringmark" style="font-weight:800;padding:0 6px">Loophole${pinkRing}</span>${handLine(130)}</div>
+ <p class="meta" style="margin:8px 4px 0">Underlines, rings and scribbles drawn as strokes. Used on a few empty states and in About. Never words.</p>
+ <div class="shd"><h2 class="h2 disp">Parts</h2></div>
+ <div class="blk stack" style="gap:16px"><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" style="width:auto">Primary</button><button class="tbtn">Text button</button></div><div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill lime">${ic('bt',16)}Connected</span><span class="pill amber">Connecting</span><span class="pill">No ring</span><span class="tag">Experimental</span></div><div class="row" style="gap:16px">${sw(true,'')}${sw(false,'')}<div class="seg grow"><button class="on">7 d</button><button>30 d</button></div></div></div>
+ <div class="shd"><h2 class="h2 disp">Rules</h2></div>
+ <div class="stack" style="gap:8px">${['Primary buttons are ink with white text. On black they flip to white with black text.','No small label sitting above a heading. The heading stands alone.','No handwritten typeface. Hand-drawn marks only.','No white text on amber or lime. #111 on both.','No bar down the edge of a card, alert or row.','No container round content. Spacing and type group it. A fill is for a primary stat, an alert or a sheet.','No thin outline on a rounded box. If a box is wanted, the 2px card with its hard shadow.','Flow buttons sit at the bottom of the screen and stay put.','Details open in a drawer over the screen, never on a new page.','Every chart is drawn without a tap. A tap opens the detail.'].map(t=>`<div class="row">${chip('check',32)}<span class="grow" style="font-size:16px;font-weight:600">${t}</span></div>`).join('')}</div>`})});
+
+const sampleTiles=`<div class="grid2"><div class="blk" style="display:flex;flex-direction:column;gap:2px;min-height:118px"><span class="row between" style="width:100%">${chip('heart',36)}${spark(dayData(0).hr.map(p=>p[1]))}</span><span class="num m" style="margin-top:12px">71<span class="unit">bpm</span></span><span class="lab">Avg heart rate</span></div><div class="blk" style="display:flex;flex-direction:column;gap:2px;min-height:118px"><span class="row between" style="width:100%">${chip('steps',36)}${sparkBars([0,0,0,0,0,0,210,380,650])}</span><span class="num m" style="margin-top:12px">1,240</span><span class="lab">Steps</span></div></div>`; /* public-ok: markup string that only looks like base64, no data */
+const sampleRow=`<div class="stack" style="gap:8px;margin-top:14px"><div class="blk row" style="gap:14px;min-height:60px"><span class="chip" style="width:40px;height:40px">${ic('log',22)}</span><span class="grow"><b style="display:block">Ring activity log</b><span class="meta">Events the ring has recorded</span></span>${ic('r',20,'chev')}</div></div>`;
+reg({id:'cards',title:'Cards, three ways',group:'Foundations',dp:'ios',decisions:[2],tabs:false,caption:'The same tiles three ways. The Cards control at the top switches the whole prototype.',render:()=>({tabs:false,body:`
+ <h1 class="h1 disp" style="margin:6px 0 4px;font-size:40px">Same tiles, three ways</h1><p class="meta" style="margin:0 0 20px">${D(2)} Pick one for the whole app. The default is N.</p>
+ <h3 class="h3" style="margin:0 0 12px">N. No container (recommended)</h3><div class="force-flat">${sampleTiles}${sampleRow}</div>
+ <h3 class="h3" style="margin:28px 0 12px">B. Filled block, no outline</h3><div class="force-block">${sampleTiles}${sampleRow}</div>
+ <h3 class="h3" style="margin:28px 0 12px">O. White card, 2px outline, hard shadow</h3><div class="force-outline" style="padding:0 10px 10px 0">${sampleTiles}${sampleRow}</div>
+ <div class="shd" style="margin-top:32px"><h2 class="h2 disp">Where a fill stays</h2></div>
+ <p class="meta" style="margin:0 4px 12px">In N, three things keep a surface: a primary stat, an alert, and a sheet.</p>
+ <div class="blk amber"><div class="row"><b style="font-size:18px">Recovery</b><span class="tag">Experimental</span></div><div class="num xl" style="font-size:72px;margin-top:6px">78<span class="unit" style="font-size:20px">Good</span></div></div>
+ <div class="msg" style="margin-top:12px">${ic('warn',22)}<div><b>Sync failed (timeout).</b><div class="meta" style="margin-top:2px">An alert keeps its fill.</div></div></div>
+ <div class="blk" style="margin-top:24px"><b>How to judge</b><p class="meta" style="margin:4px 0 0;font-size:15px">N is the quietest and gives the numbers room, and Loophole has no photos, so there is nothing for a container to frame. B groups better when a screen is dense. O is the loudest and the closest to the rest of the H family. In dark mode O's shadow is black on black, so it leans on its white outline there.</p></div>`})});
+
+const maskProof=(kind)=>{const f=kind==='exact';return`<svg viewBox="0 0 108 108" aria-label="${f?'Approved icon in a circle':'Adaptive foreground in a circle'}"><rect width="108" height="108" fill="#111"/>${f?`<g transform="translate(10 10) scale(.88)"><path d="M59.56 28.44A22 22 0 1 1 42.08 22.08" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/><circle cx="51.52" cy="23.33" r="5.5" fill="#FFB000"/><path d="${SPATH}" fill="#fff"/></g>`:`<g transform="translate(22.3 22.3) scale(.72)"><path d="M59.56 28.44A22 22 0 1 1 42.08 22.08" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/><circle cx="51.52" cy="23.33" r="5.5" fill="#FFB000"/></g><g transform="translate(-12 -9) scale(1.1)"><path d="${SPATH}" fill="#fff"/></g>`}</svg>`};
+reg({id:'icon',title:'App icon',group:'Foundations',dp:'ios',dps:['ios','android'],decisions:[13],tabs:false,caption:'The approved Loophole icon, used unchanged. Only the Android adaptive layers and the monochrome icon are new proposals.',render:()=>({tabs:false,body:`
+ <div style="text-align:center;padding-top:6px">${appicon(144,'mask')}<h1 class="h1 disp" style="margin:16px 0 4px;font-size:40px">The approved icon</h1><p class="meta" style="margin:0 12px 8px">A black tile, a white open ring, one amber dot, and the small "S." Taken as is from the sahilsaleem.com app icons. Nothing redrawn.</p></div>
+ <div class="shd"><h2 class="h2 disp">On a home screen</h2></div>
+ <div class="homegrid">${['Photos','Maps','Loophole','Notes','Mail','Clock','Music','Files'].map(n=>n==='Loophole'?`<div>${appicon(56,'mask')}<span>Loophole</span></div>`:`<div><span class="dummy"></span><span>${n}</span></div>`).join('')}</div>
+ <div class="shd"><h2 class="h2 disp">Android round masks</h2>${D(13)}</div>
+ <div class="blk"><div class="mask-row"><div><div class="m-circle">${maskProof('exact')}</div><div class="cap">As is: the S. is cut off</div></div><div><div class="m-circle">${maskProof('adaptive')}</div><div class="cap">Adaptive layers: S. moved in</div></div><div><div class="m-circle" style="background:var(--amber);display:flex;align-items:center;justify-content:center;color:#111">${ringGlyph(46)}</div><div class="cap">Themed (mono)</div></div></div><p class="meta" style="margin:12px 0 0;font-size:15px">Android crops the icon to a circle or squircle. The "S." sits near the corner, so it falls outside a circle. The adaptive layers keep the ring and dot, and tuck the "S." inside the safe area. Android's themed icon is a single colour, so it drops the "S.".</p></div>
+ <div class="shd"><h2 class="h2 disp">Inside the app</h2></div>
+ <div class="blk row" style="gap:20px"><span class="chip" style="width:56px;height:56px;background:#111;color:var(--amber)">${ringGlyph(34)}</span><span class="grow"><b>The ring glyph</b><br><span class="meta">Used on the Ring tab and pairing. Same open ring and dot, no "S.".</span></span></div>`})});
+
+/* ---------- Android home widget ---------- */
+const wgBlack=(empty)=>`<div class="wg"><div class="row between" style="margin-bottom:8px"><span class="row" style="gap:8px">${appicon(24,'mask')}<b style="font-size:14px">Loophole</b></span><span class="pill lime" style="min-height:24px;font-size:12px;padding:0 8px">Connected</span></div>${empty?`<div style="padding:14px 0 6px"><div class="num l" style="color:#ffb000">No data yet</div><div style="font-size:14px;margin-top:4px">Open Loophole to sync your ring.</div></div>`:`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end"><div><div class="num l" style="color:#ffb000;font-size:50px">78</div><div style="font-size:13px;font-weight:800">Recovery</div><div style="font-size:12px;font-weight:600">Good · experimental</div></div><div><div class="num l" style="font-size:50px">68</div><div style="font-size:13px;font-weight:800">Heart rate</div><div style="font-size:12px;font-weight:600">bpm</div></div><div><div class="num l" style="font-size:50px">64<span style="font-size:20px">%</span></div><div style="font-size:13px;font-weight:800">Battery</div><div style="font-size:12px;font-weight:600">3 d 20 h left</div></div></div>`}<div style="font-size:11px;margin-top:8px;opacity:.85">${empty?'Last reading: none':'Last reading 07:42'}</div></div>`;
+const wgAmber=`<div class="wg light"><div class="row between" style="margin-bottom:8px"><span class="row" style="gap:8px">${appicon(24,'mask')}<b style="font-size:14px">Loophole</b></span><span class="pill" style="min-height:24px;font-size:12px;padding:0 8px;background:#111;color:#fff">Connected</span></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end"><div><div class="num l" style="font-size:50px">78</div><div style="font-size:13px;font-weight:800">Recovery</div><div style="font-size:12px;font-weight:600">Good · experimental</div></div><div><div class="num l" style="font-size:50px">68</div><div style="font-size:13px;font-weight:800">Heart rate</div><div style="font-size:12px;font-weight:600">bpm</div></div><div><div class="num l" style="font-size:50px">64<span style="font-size:20px">%</span></div><div style="font-size:13px;font-weight:800">Battery</div><div style="font-size:12px;font-weight:600">3 d 20 h left</div></div></div><div style="font-size:11px;margin-top:8px">Last reading 07:42</div></div>`;
+const homeFill=w=>`<div class="stack" style="gap:24px;padding-top:12px"><div class="homegrid" style="background:transparent;padding:0">${['Phone','Messages','Camera','Chrome'].map(n=>`<div><span class="dummy"></span><span>${n}</span></div>`).join('')}</div>${w}<div class="homegrid" style="background:transparent;padding:0">${['Photos','Maps','Loophole','Notes'].map(n=>n==='Loophole'?`<div>${appicon(56,'mask')}<span>Loophole</span></div>`:`<div><span class="dummy"></span><span>${n}</span></div>`).join('')}</div></div>`;
+reg({id:'widget',title:'Android home widget',group:'Widget',dp:'android',decisions:[14],tabs:false,caption:'The 4 by 2 widget. The app draws it as a picture, so it cannot follow the phone\'s theme: it is black with an amber number, or amber (D14). iPhone has no widget today.',render:()=>({tabs:false,body:`<h1 class="h1 disp" style="margin:6px 0 2px;font-size:34px">Home screen widget ${D(14)}</h1><p class="meta" style="margin:0 0 4px">Added from Ring, More, Add widget to home screen.</p>${homeFill(wgBlack(false))}<div class="shd"><h2 class="h2 disp">Or in amber</h2></div>${wgAmber}`})});
+reg({id:'widget-empty',title:'Widget, no data',group:'Widget',dp:'android',decisions:[14],tabs:false,caption:'Before the first sync the widget says so, and does not draw a zero.',render:()=>({tabs:false,body:`<h1 class="h1 disp" style="margin:6px 0 2px;font-size:34px">Widget with no data</h1>${homeFill(wgBlack(true))}`})});
+
+/* ---------- iPad ---------- */
+reg({id:'ipad-today',title:'iPad, Today',group:'iPad',dp:'ipad',decisions:[16],caption:'The app already runs on iPad. Two columns, the same blocks and the same tab bar. Drawers become centred sheets.',render:()=>{const p=todayParts({});return{tab:'today',body:`<div class="two"><div class="col">${p.hdr}${p.live}${p.acts}${p.foot}</div><div class="col">${p.sec}${p.tiles}</div></div>`}}});
+reg({id:'ipad-sleep',title:'iPad, Sleep',group:'iPad',dp:'ipad',decisions:[16],caption:'Summary and numbers on the left, overnight charts on the right.',render:()=>{const p=sleepParts();return{tab:'sleep',body:`${p.head}<div class="two" style="margin-top:14px"><div class="col">${p.hero}${p.grid}</div><div class="col">${p.charts}${p.foot}</div></div>`}}});
+reg({id:'ipad-day',title:'iPad, Day detail',group:'iPad',dp:'ipad',sheet:true,fixed:true,base:'ipad-today',decisions:[16],caption:'The day drawer as a centred form sheet, the iPad convention.',render:()=>{const p=todayParts({});return{tab:'today',body:`<div class="two"><div class="col">${p.hdr}${p.live}${p.acts}${p.foot}</div><div class="col">${p.sec}${p.tiles}</div></div>`,sheet:{head:dayHead(0),ipad:true,body:dayBody(0,false),pin:`<button class="btn" data-close>Done</button>`}}}});
+
+/* decisions, frame, routing, events */
+const DEC={
+ 1:{t:'Accent colour: amber',rec:'Amber #FFB000, with #111 text on it and never white. It is the dot in the approved icon, and #111 on amber is 10.31:1 on either ground. It fills the primary stat, the selected state and the tab marker. Primary buttons are ink.',alt:'Lime, pink or cobalt. Meterkat and the Blip CLI also use amber. Loophole\'s tile is black, so the icons stay apart.',aff:['brand','today','sleep','icon']},
+ 2:{t:'Card style',rec:'N: no container. Spacing and type group the content. A fill stays only for a primary stat, an alert and sheets.',alt:'B: filled block. O: white card with a 2px outline and the 8px hard shadow. The Cards control at the top shows each across the whole prototype.',aff:['cards','today']},
+ 3:{t:'Light and dark',rec:'Ship both and follow the phone, with Appearance in the Ring tab to override. Today the app is dark only.',alt:'Stay dark only. The brand ground would then be #111 everywhere and light mode never ships.',aff:['brand','appearance','ring']},
+ 4:{t:'One accent for every metric',rec:'Drop the five metric colours and the red, yellow, green score. Icons and words tell metrics apart. Charts are ink, with amber for the selected mark.',alt:'Keep a colour per metric inside the palette (amber, lime, cobalt, pink). It reads faster and breaks the one-accent rule.',aff:['today','trends','today-lost']},
+ 5:{t:'Pairing: select, then a pinned button',rec:'Tap a ring to select it. "Use this ring" and "Scan again" sit pinned at the bottom on every pairing screen.',alt:'Keep a "Use this ring" button on every row, as now.',aff:['pair-scanning','pair-found']},
+ 6:{t:'Show the end of the ring name',rec:'List rings as "Ring ending 4F2A". The full Bluetooth name holds the hardware address, so it is not shown.',alt:'Show the full name, as now. It helps tell your ring from a neighbour\'s.',aff:['pair-found']},
+ 7:{t:'Details open in drawers',rec:'The day detail, Breathe, the activity log, Licences and the sleep explainer become drawers over the current screen. Breathe is a tall one.',alt:'Keep them as pages. That breaks the drawer rule.',aff:['day','breathe','activity','sleep-how','licences']},
+ 8:{t:'Charts always drawn, a tap opens a drawer',rec:'Every chart is visible without a tap. A tap opens a drawer with a big chart you can touch to read, the lowest, average and highest, and a day list.',alt:'Add a second tap level (a chart inside a chart). Not proposed.',aff:['sleep','sleep-chart','trends','trend-chart','day']},
+ 9:{t:'Recovery stays first, marked experimental',rec:'Keep the score as the first block, as now. Add an "Experimental" tag and an info button that opens a plain explainer.',alt:'Move the score lower until a real night has checked it, and lead with sleep and heart rate.',aff:['today','recovery-info']},
+ 10:{t:'Hand-drawn marks, no handwriting',rec:'No handwritten typeface anywhere. A few hand-drawn strokes (an underline, a scribble, a pink ring round the name) on empty and first-run states and in About. Words are always Archivo.',alt:'No hand-drawn marks at all. Quieter, and less like the rest of the family.',aff:['today-empty','today-learning','sleep-empty','pair-none','about']},
+ 11:{t:'About: standard contents, reached from the Ring tab',rec:'The standard About, in the standard order, as a drawer opened from an "About Loophole" row on the Ring tab. Loophole has no Settings screen, so the Ring tab is its settings.',alt:'Add a Settings tab or a gear on Today and put About there. More change for no extra content.',aff:['ring','about']},
+ 12:{t:'Type: sentence case, Archivo',rec:'Replace the small monospace capitals with sentence-case Archivo. Headings and numbers in Archivo 900 width 62.',alt:'Keep the capitals as a label style.',aff:['brand']},
+ 13:{t:'Android icon: adaptive layers',rec:'Use the approved icon as is on iPhone. On Android, build a black background layer, a ring-and-dot layer and an "S." moved inside the safe area, plus a one-colour themed icon without the "S.".',alt:'Ship the tile as is and let Android crop the "S." off.',aff:['icon']},
+ 14:{t:'Android widget',rec:'Black, with an amber recovery number. The app draws the widget as a picture, so it cannot follow the phone\'s theme.',alt:'Amber with black text. It is bolder and looks heavy on a busy wallpaper.',aff:['widget','widget-empty']},
+ 15:{t:'Battery time in days',rec:'Over 48 hours, say "3 d 20 h left" instead of "92 h 10 min left".',alt:'Keep hours and minutes, as now.',aff:['today','battery']},
+ 16:{t:'iPad',rec:'The app already runs on iPad. Use two columns of the same blocks and centred sheets, and keep the phone tab bar.',alt:'Leave the phone layout stretched, as now.',aff:['ipad-today','ipad-sleep','ipad-day']},
+ 17:{t:'Opening links from About',rec:'Add url_launcher so the website, GitHub and the mail app can open. This is a new dependency, so the README\'s "Where your data goes" gets a line: the app still makes no network call itself, and a tap hands off to the browser or mail app. A release build still needs no internet permission for this.',alt:'Show the addresses as plain text to copy. No new dependency, but nothing in About is a link.',aff:['about']},
+ 18:{t:'Privacy policy and feedback address',rec:'Show the privacy policy inside the app as a drawer, so it reads with no internet, using the README\'s words. Send feedback opens a mail message to an address Sahil supplies. No address is drawn here, and never a phone number.',alt:'Host the policy at a web address Sahil supplies and open it as a link.',aff:['about','privacy']}};
+const GROUPS=['Foundations','Pairing','Today','Sleep','Trends','Ring','Widget','iPad'];
+const Q=new URLSearchParams(location.search),EXPORT=Q.has('export');
+let autoT=0;
+
+/* ---------- frame ---------- */
+const sbR={ios:`<span class="r">${ic('sig',18)}<svg width="18" height="13" viewBox="0 0 18 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M1.500 4.500a11 11 0 0 1 15 0M4 7.600a7.300 7.300 0 0 1 10 0M6.600 10.600a3.600 3.600 0 0 1 4.800 0"/></svg><svg width="28" height="14" viewBox="0 0 28 14" fill="none"><rect x="1" y="1" width="23" height="12" rx="3.500" stroke="currentColor" stroke-width="1.600" opacity=".5"/><rect x="3" y="3" width="17" height="8" rx="2" fill="currentColor"/><path d="M26 5v4" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" opacity=".5"/></svg></span>`,
+ android:`<span class="r"><svg width="16" height="13" viewBox="0 0 16 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 4a10 10 0 0 1 14 0M3.500 6.800a6.500 6.500 0 0 1 9 0M6 9.600a3 3 0 0 1 4 0"/></svg>${ic('sig',16)}<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor"><rect x="1" y="2" width="10" height="13" rx="2"/><rect x="4" y="0" width="4" height="2" rx="1"/></svg></span>`};
+const statusBar=p=>`<div class="sb" aria-hidden="true"><span>07:42</span>${sbR[p==='android'?'android':'ios']}</div>`;
+const TABS=[['today','Today','sun'],['sleep','Sleep','moon'],['trends','Trends','trend'],['ring','Ring','ring']];
+const tabbar=cur=>`<nav class="tabs" aria-label="Main">${TABS.map(([id,l,i])=>`<button class="${cur===id?'on':''}" data-go="${id}" ${cur===id?'aria-current="page"':''}><span class="ti">${i==='ring'?ringGlyph(24):ic(i,24)}</span>${l}</button>`).join('')}</nav>`;
+const effPlat=d=>d.dp==='ipad'?'ipad':(d.id.startsWith('widget')?'android':S.platform);
+const platName=p=>({ios:'iPhone',android:'Android',ipad:'iPad'})[p];
+
+function frameHtml(def,r,plat){
+ const cls=plat==='ipad'?'ipad ios':plat;
+ const sh=r.sheet;
+ let html=`<div class="screen ${cls}">${statusBar(plat)}<div class="view" id="view">${r.body}</div>`;
+ if(r.pin)html+=`<div class="pin">${r.pin}</div>`;
+ if(r.tabs!==false&&r.tab)html+=tabbar(r.tab);
+ if(sh){
+  html+=`<button class="scrim" data-close aria-label="Close"></button><div class="sheet ${sh.tall?'tall':''} ${sh.ipad||plat==='ipad'?'ipadsheet':''}" role="dialog" aria-modal="true" aria-labelledby="sh">${sh.head||sheetHead(sh.title,sh.back)}<div class="body" id="sbody">${sh.body}</div>${sh.pin?`<div class="pin">${sh.pin}</div>`:''}</div>`}
+ if(r.dialog)html+=`<button class="scrim" data-close aria-label="Close"></button>${r.dialog}`;
+ if(r.perm)html+=`<div class="scrim" style="pointer-events:none"></div>${r.perm}`;
+ html+=`<div class="home"></div></div>`;
+ return html}
+let memo={};
+function render(){
+ const def=byId(S.cur)||byId('today');S.cur=def.id;
+ const plat=window.__plat||effPlat(def);
+ const root=document.documentElement;root.dataset.theme=S.theme;root.dataset.cards=S.cards;
+ document.body.classList.toggle('nolabels',!S.labels);
+ const r=def.render();
+ const old=$('#view'),vk=(r.tab||def.id);if(old)memo[vk]=old.scrollTop;
+ const small=document.body.classList.contains('small')&&plat!=='ipad';
+ const bez=!small&&!EXPORT;
+ const stage=$('#stage');
+ const caption=`<div class="caption ${EXPORT?'':''}"><b>${esc(def.title)}</b> · ${platName(plat)} · ${S.theme==='dark'?'Dark':'Light'}<br>${esc(def.caption||'')}${def.decisions&&def.decisions.length?`<div class="ds">${def.decisions.map(n=>D(n)).join('')}</div>`:''}${EXPORT?'<br><span class="small-t">Design prototype. Invented sample data. Not run on a ring or phone.</span>':''}</div>`;
+ stage.innerHTML=`<div id="capture" style="display:flex;flex-direction:column;align-items:center"><div class="fit" id="fit"><div class="devwrap" id="devwrap"><div class="device ${bez?'bezel':''} ${plat==='ipad'?'ipad ios':plat}">${bez&&plat==='ios'?'<i class="island"></i>':''}${bez&&plat==='android'?'<i class="punch"></i>':''}${frameHtml(def,r,plat)}</div></div></div>${caption}</div>`;
+ document.body.classList.toggle('auto',EXPORT&&!def.fixed);
+ const nv=$('#view');if(nv&&memo[vk]!=null&&!EXPORT)nv.scrollTop=memo[vk];
+ fit();bindScrub();sizeSheet(def);
+ $$('#idx .go').forEach(b=>b.classList.toggle('cur',b.dataset.go===S.cur));
+ $('#platsel').value=S.platform;$('#cardsel').value=S.cards;
+ $('#themebtn').innerHTML=S.theme==='dark'?ic('sun',22):ic('moon',22);$('#themebtn').setAttribute('aria-label',S.theme==='dark'?'Switch to light':'Switch to dark');
+ document.title='Loophole redesign: '+def.title}
+function sizeSheet(def){if(!EXPORT||!def.sheet)return;const sc=$('.screen'),sh=$('.sheet');if(!sc||!sh)return;const body=$('#sbody'),keep=sh.style.cssText;sh.style.cssText='height:auto;max-height:none';body.style.flex='none';body.style.overflow='visible';const need=sh.offsetHeight;body.style.flex='';body.style.overflow='';if(need>760){const H=need+90;sc.style.height=H+'px';sh.style.cssText='height:'+need+'px;max-height:none'}else sh.style.cssText=keep}
+function fit(){const w=$('#devwrap'),f=$('#fit');if(!w)return;w.style.transform='';f.style.height='';f.style.width='';
+ if(!document.querySelector('.device.ipad'))return;
+ const avail=Math.min(window.innerWidth-8,1200),nat=w.offsetWidth,sc=Math.min(1,avail/nat);
+ if(sc<1){w.style.transform=`scale(${sc})`;f.style.height=(w.offsetHeight*sc)+'px';f.style.width=(nat*sc)+'px'}}
+
+/* ---------- navigation ---------- */
+function go(id,o={}){if(!byId(id))return;clearTimeout(autoT);S.cur=id;if(o.key)S.chartKey=o.key;
+ if(!EXPORT&&location.hash!=='#'+id)history.pushState(null,'','#'+id);
+ render();if(o.auto&&!EXPORT)autoT=setTimeout(()=>{if(S.cur===id)go(o.auto,o.next||{})},o.ms||2000)}
+window.addEventListener('popstate',()=>{const id=location.hash.slice(1);if(byId(id)){S.cur=id;render()}});
+function toast(t){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:120;background:var(--ink);color:var(--ground);padding:12px 18px;border-radius:999px;font-weight:700;font-size:15px;max-width:90vw;text-align:center';document.body.appendChild(e)}e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2400)}
+
+/* ---------- panels (index and decisions), outside the app ---------- */
+function openPanel(html,title){$('#panel').innerHTML=`<div class="ph"><h2 class="h2 disp" style="font-size:30px">${title}</h2><button class="xbtn" data-pclose aria-label="Close">${ic('x',22)}</button></div><div class="pb">${html}</div>`;$('#panel').classList.add('open');$('#pscrim').classList.add('open')}
+function closePanel(){$('#panel').classList.remove('open');$('#pscrim').classList.remove('open')}
+function decCard(n){const d=DEC[n];return`<div class="dd" id="dec${n}"><span class="dtag" style="pointer-events:none">D${n}</span><h3 class="h3">${d.t}</h3><p><b>Recommended.</b> ${d.rec}</p><p><b>Instead.</b> ${d.alt}</p><div class="aff">${d.aff.map(id=>byId(id)?`<button data-pgo="${id}">${esc(byId(id).title)}</button>`:'').join('')}</div></div>`}
+function openIndex(tab='screens'){
+ const scr=GROUPS.map(g=>`<h3 class="h3">${g}</h3>${SCREENS.filter(s=>s.group===g).map(s=>`<button class="go ${s.id===S.cur?'cur':''}" data-pgo="${s.id}"><span class="grow">${esc(s.title)}</span>${(s.decisions||[]).map(n=>`<span class="dtag" style="pointer-events:none">D${n}</span>`).join('')}</button>`).join('')}`).join('');
+ const dec=Object.keys(DEC).map(decCard).join('');
+ openPanel(`<div class="seg" role="tablist"><button class="${tab==='screens'?'on':''}" data-ptab="screens">Screens</button><button class="${tab==='dec'?'on':''}" data-ptab="dec">Decisions</button></div><div class="opt"><label><input type="checkbox" id="lblchk" ${S.labels?'checked':''}> Show decision labels on screens</label></div><p class="meta" style="margin:0 0 8px">Design only. Sample data is invented. Nothing here has run on a ring or a phone.</p><div class="idx">${tab==='screens'?scr:dec}</div>`,tab==='screens'?'Screens':'Decisions')}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const t=e.target;let el;
+ if(el=t.closest('[data-pclose],#pscrim')){closePanel();return}
+ if(el=t.closest('[data-ptab]')){openIndex(el.dataset.ptab);return}
+ if(el=t.closest('[data-pgo]')){closePanel();go(el.dataset.pgo);return}
+ if(t.closest('#idxbtn')){openIndex();return}
+ if(el=t.closest('[data-d]')){e.preventDefault();openPanel(decCard(+el.dataset.d),'Decision D'+el.dataset.d);return}
+ if(el=t.closest('[data-pick]')){S.sleepIdx=+el.dataset.pick;render();return}
+ if(el=t.closest('[data-act]')){act(el);return}
+ if(el=t.closest('[data-go]')){const id=el.dataset.go;const o={key:el.dataset.key};
+  if(id==='pair-scanning')o.auto='pair-found',o.ms=2200;
+  if(id==='pair-found'){}
+  go(id,o);return}
+ if(el=t.closest('[data-close]')){const d=byId(S.cur);go(d.base||'today');return}
+ if(el=t.closest('.item:not([data-go])')){toast((el.querySelector('b')?.textContent||'This row').slice(0,36)+': not drawn in this prototype')}
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=switch],[data-d]')){e.preventDefault();e.target.click()}if(e.key==='Escape')closePanel()});
+document.addEventListener('change',e=>{
+ if(e.target.id==='platsel'){S.platform=e.target.value;render()}
+ if(e.target.id==='cardsel'){S.cards=e.target.value;render()}
+ if(e.target.id==='lblchk'){S.labels=e.target.checked;render()}});
+function act(el){const a=el.dataset.act;
+ if(a==='sync'){S.syncing=true;render();setTimeout(()=>{S.syncing=false;render()},2600);return}
+ if(a==='live'){S.live=!S.live;render();return}
+ if(a==='ring-pick'){S.pick=+el.dataset.i;render();return}
+ if(a==='ring-use'){go('pair-connecting',{auto:'first-sync',ms:1800,next:{auto:'today',ms:3500}});return}
+ if(a==='rescan'){S.pick=null;go('pair-scanning',{auto:'pair-found',ms:2200});return}
+ if(a==='day-prev'){S.dayOff=Math.max(-6,S.dayOff-1);if(S.cur==='day'&&S.dayOff<=-3)S.cur='day-empty';render();return}
+ if(a==='day-next'){S.dayOff=Math.min(0,S.dayOff+1);render();return}
+ if(a==='night-prev'){S.sleepIdx=Math.max(0,S.sleepIdx-1);render();return}
+ if(a==='night-next'){S.sleepIdx=Math.min(13,S.sleepIdx+1);render();return}
+ if(a==='night-open'){S.sleepIdx=+el.dataset.i;go('sleep');return}
+ if(a==='range'){S.days=+el.dataset.n;render();return}
+ if(a==='mode'){S.mode=el.dataset.m;render();return}
+ if(a==='spo2'||a==='health'||a==='bg'){S[a]=!S[a];render();return}
+ if(a==='appear'){S.appear=el.dataset.v;if(S.appear!=='system')S.theme=S.appear;else S.theme=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';render();return}
+ if(a==='blen'){S.breathLen=+el.dataset.m;render();return}
+ if(a==='evall'){S.evAll=!S.evAll;render();return}}
+
+/* ---------- touch to read a chart ---------- */
+const SC={};
+function bindScrub(){$$('svg[data-scrub]').forEach(svg=>{const key=svg.dataset.scrub,hit=svg.querySelector('.hit');if(!hit)return;
+ const move=ev=>{const r=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal,sx=vb.width/r.width,x=(ev.clientX-r.left)*sx;const m=svg._m;if(!m)return;
+  const xv=m.x0+(x-m.L)/m.pw*(m.x1-m.x0);let best=null;for(const p of m.pts)if(!best||Math.abs(p[0]-xv)<Math.abs(best[0]-xv))best=p;
+  const X=m.L+(best[0]-m.x0)/(m.x1-m.x0)*m.pw,Y=6+(1-(best[1]-m.lo)/(m.hi-m.lo))*m.ph,g=svg.querySelector('.cross');g.style.display='';g.querySelector('path').setAttribute('d',`M${X} 6V${6+m.ph}`);const c=g.querySelector('circle');c.setAttribute('cx',X);c.setAttribute('cy',Y);
+  const ro=document.querySelector(`[data-ro="${key}"]`);if(ro)ro.textContent=`${m.fx(best[0])} · ${m.d?best[1].toFixed(m.d):best[1]}${m.u?' '+m.u:''}`};
+ svg._m=SCM[key];hit.addEventListener('pointerdown',move);hit.addEventListener('pointermove',ev=>{if(ev.buttons||ev.pointerType==='mouse')move(ev)})})}
+
+/* ---------- boot ---------- */
+function applyParams(){
+ if(Q.get('theme'))S.theme=Q.get('theme');
+ if(Q.get('platform'))S.platform=Q.get('platform');
+ if(Q.get('cards'))S.cards=Q.get('cards');
+ if(Q.get('labels')==='0')S.labels=false;
+ if(Q.get('plat'))window.__plat=Q.get('plat');
+ if(EXPORT){document.body.classList.add('export')}
+ const h=location.hash.slice(1);S.cur=byId(h)?h:'brand'}
+function sizeMode(){document.body.classList.toggle('small',!EXPORT&&window.innerWidth<=480);const bh=getComputedStyle(document.documentElement).getPropertyValue('--bar-h');}
+window.addEventListener('resize',()=>{sizeMode();render()});
+document.addEventListener('DOMContentLoaded',()=>{
+ applyParams();sizeMode();
+ $('#platsel').addEventListener('change',()=>{});
+ $('#themebtn').addEventListener('click',()=>{S.theme=S.theme==='dark'?'light':'dark';render()});
+ render();
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{window.__ready=true;fit()});else window.__ready=true;
+});
+</script></body></html>
