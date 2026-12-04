@@ -1,5 +1,7 @@
 # Loophole redesign, 2026
 
+> **A steer, not a spec.** This is a direction for the project lead. On each decision (D1 to D18), take the recommended default unless there is a reason not to, and polish beyond what the prototype draws. Where the prototype and good judgement disagree, judgement wins.
+
 Status: proposed for Sahil's review, 3 December 2026. Revised 4 December 2026 after his round 3 rules (no eyebrow text, no handwritten type, no white on amber or lime, ink primary buttons, a standard About).
 
 This brings Loophole into Sahil's brand, direction H, the same system as sahilsaleem.com. Loophole's accent is amber. It keeps every screen and interaction the app has today, and changes how they look.
