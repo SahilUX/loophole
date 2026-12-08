@@ -122,6 +122,17 @@ def parse_index(raw: bytes) -> int | None:
     return _u16(r.data, 0)
 
 
+def history_start(first: int | None, last: int, n: int) -> int:
+    """Index to ask `04` for so the reply begins at the newest `n` records. The u16 index may wrap: `first > last` means it
+    has. Arithmetic is modulo 65536; an unwrapped ring never goes below `first` (or 0 when `first` is None)."""
+    if n < 1:
+        raise ValueError("n must be at least 1")
+    if first is None or first <= last:
+        return max(first or 0, last - n + 1)
+    span = (last - first) % 0x10000 + 1
+    return (last - min(n, span) + 1) % 0x10000
+
+
 @dataclass(frozen=True)
 class Recording:
     """One 32-byte history record, little-endian. Offsets: notes/protocol.md. Bytes 28 and 29 are kept raw because the

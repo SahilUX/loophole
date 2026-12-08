@@ -262,7 +262,7 @@ class Hub:
                 text = f"history indices {first}..{last}"
                 if last is not None:
                     recs = []
-                    for raw in await ring.recordings(max(first or 0, last - 4)):
+                    for raw in await ring.recordings(p.history_start(first, last, 5)):
                         try:
                             recs += p.parse_recordings(raw)
                         except p.ProtocolError:

@@ -43,6 +43,7 @@ The ring advertises as `UH_` plus 12 hex digits (GB, Log), and on mine they are 
 | `04 <u16 index>` | History from that record on, up to seven records a reply | GB, Log |
 | `05` | Ring clock | GB, Log |
 | `07` / `08` | Oldest / newest record index | GB. No frames kept; the Android app's sync depends on them |
+| | The record index is a u16 that other projects (OpenStrap, Gadgetbridge) treat as wrapping, oldest > newest meaning wrapped. Not seen on a ring here. The Python tools now compute the history start modulo 65536; whether one `04` request streams across the wrap is unknown. | OpenStrap, GB |
 | `09` | Oldest and newest record index in one reply | Log, Mac |
 | `0f 01`, `0f 04 <u16 start>` | Event log counts, event log pages | Log, Mac |
 | `14 01` | Minutes between history records | Log |
