@@ -76,17 +76,26 @@ Setting the clock (`02`, GB), the sleep window (`0a`), clock management (`10`), 
 | 4 | heart rate, 0 when not measured | GB, Log |
 | 5 | HRV, 0 when not measured | GB. That it is RMSSD in ms: not checked |
 | 6 | SpO2 % | GB. In all my records it is 0 or over 100, never a reading. Sensing was off in every Bluetooth log I have |
-| 7 | pulse confidence | Not checked. GB: kind of measurement |
+| 7 | pulse confidence | Not checked. GB: kind of measurement. See "Outside readings" below |
 | 8-11 | time of the temperature reading | GB, Log |
 | 12-15 | skin temperature, f32 °C, 0.0 in some unworn records | GB (highest), Log |
-| 16-19 | second temperature, f32 °C | GB: lowest skin temperature; it could also be ambient. It equals the first in every record I have, which fits GB better. Unresolved, not used |
+| 16-19 | second temperature, f32 °C | GB: lowest skin temperature; it could also be ambient. It equals the first in every record I have, which fits GB better. Unresolved, not used. See "Outside readings" below |
 | 20-23 | time of the motion reading | GB, Log |
 | 24-25 | activity | GB |
 | 26-27 | steps since the last record | GB |
-| 28, 29 | kept raw | GB: one stress value. They could also be SDNN and a breathing rate, but byte 29 was never a plausible rate in my records. Unresolved, not used |
+| 28, 29 | kept raw | GB: one stress value. They could also be SDNN and a breathing rate, but byte 29 was never a plausible rate in my records. Unresolved, not used. See "Outside readings" below |
 | 30-31 | record index | GB, Log |
 
 What counts as a real reading is decided in `app/lib/ring/protocol.dart`, with the reason for each limit next to it. Off the finger the ring usually repeats its last HRV value (Log: 76 of the 85 unworn records that hold one).
+
+### Outside readings of these bytes (not checked here)
+
+Two other projects read some of these bytes differently. I have not checked either against a log of mine, and neither changes what Loophole does.
+
+- OpenStrap's protocol package (`lib/src/ultrahuman.dart`) reads byte 7 as heart-rate quality or ring state. It treats 0, 1, 5, 6, 7, 9 and 11 as usable, and names 2 (live heart rate), 10 (no contact), 100 (charging) and 110 (charging, no contact) as not usable. It reads bytes 16-19 as ambient temperature, byte 28 as SDNN, and byte 29 as temperature quality, where 0 means do not use. That file's own header says none of its decoders has been checked against a real capture.
+- Gadgetbridge's `UltrahumanDeviceSupport.java` names byte 7 `recordType`.
+
+If byte 7 is a state code, records taken off the finger or while charging might be counted as worn today, because the app counts a record as worn from heart rate >= 25 alone. This is unchecked.
 
 ## Live samples
 
@@ -115,6 +124,8 @@ Percentage, current and capacity agree with debug page 4 (Log).
 ## Raw PPG frame, 161 bytes
 
 `90`, u16 length, `08 08`, u32 milliseconds, 6 bytes, then 12 samples of three u32 channels, then 2 bytes. I worked this out from my own log of the official app recording. Frames come about every 500 ms (Log), which fits 12 samples at 25 Hz. Which channel is which LED is unknown. The settings sent to start it (`ppg_start_packet` in `loophole_ring/protocol.py`) are the ones in that log, and only the finger threshold is understood.
+
+Outside reading, not checked here: Gadgetbridge pull request 7291 on Codeberg ("WIP: Ultrahuman: Decode Ring AIR biosignal notifications", open and unmerged as of 2026-12-07) describes this frame as type-length-value fields, from a Ring AIR on hardware R1.01.01.01, firmware 02.01.76.00. Type `08` is a u64 little-endian Unix epoch time in milliseconds, `09` is u32 sample triplets in green, red, infrared order, and `0a` is i16 motion triplets, with a CRC-16 (polynomial 0x1021, initial value 0xffff). That layout fits the 161 bytes exactly: 3 header, 2 + 8 time, 2 + 144 samples, 2 CRC. If it is right, my u32 at offset 5 is the low half of an 8-byte epoch time, not uptime, so it would roll over about every 49.7 days, and my channel 0 would be green. I have not checked this against a log of mine, and the pull request is not merged.
 
 ## Status flags (`20`)
 
