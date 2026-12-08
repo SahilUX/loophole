@@ -361,5 +361,45 @@ class HeartRate(unittest.TestCase):
         self.assertTrue(sum(b is not None for b in est) <= 1, est)
 
 
+class HistoryStart(unittest.TestCase):
+    def test_unwrapped(self):
+        self.assertEqual(p.history_start(100, 500, 5), 496)
+        self.assertEqual(p.history_start(496, 500, 5), 496)
+        self.assertEqual(p.history_start(498, 500, 5), 498)  # fewer records than asked for: stay at first
+
+    def test_unwrapped_near_zero(self):
+        self.assertEqual(p.history_start(0, 2, 5), 0)
+        self.assertEqual(p.history_start(0, 0, 1), 0)
+        self.assertEqual(p.history_start(3, 3, 5), 3)
+
+    def test_first_none(self):
+        self.assertEqual(p.history_start(None, 2, 5), 0)
+        self.assertEqual(p.history_start(None, 200, 5), 196)
+
+    def test_wrapped(self):
+        self.assertEqual(p.history_start(60000, 200, 5), 196)
+        self.assertEqual(p.history_start(60000, 200, 1), 200)
+
+    def test_wrapped_n_larger_than_span(self):
+        self.assertEqual(p.history_start(65534, 1, 10), 65534)  # span 4
+        self.assertEqual(p.history_start(65534, 1, 4), 65534)
+        self.assertEqual(p.history_start(65534, 1, 3), 65535)
+        self.assertEqual(p.history_start(65534, 0, 2), 65535)  # span 3, n < span
+
+    def test_wrapped_start_crosses_zero(self):
+        self.assertEqual(p.history_start(65530, 2, 5), 65534)
+        self.assertEqual(p.history_start(65530, 0, 1), 0)
+
+    def test_last_is_65535(self):
+        self.assertEqual(p.history_start(65000, 65535, 5), 65531)
+        self.assertEqual(p.history_start(0, 65535, 5), 65531)
+        self.assertEqual(p.history_start(65535, 65535, 5), 65535)
+        self.assertEqual(p.history_start(65535, 3, 5), 65535)  # span 5, wrapped from the top
+
+    def test_n_must_be_positive(self):
+        with self.assertRaises(ValueError):
+            p.history_start(0, 5, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

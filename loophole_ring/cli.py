@@ -44,8 +44,8 @@ async def _run(args: argparse.Namespace) -> None:
         elif args.cmd == "history":
             first, last = await ring.history_bounds()
             print(f"history indices: earliest={first} latest={last}")
-            if args.raw and last is not None:
-                start = max(first or 0, last - args.raw + 1)
+            if args.raw > 0 and last is not None:
+                start = p.history_start(first, last, args.raw)
                 for raw in await ring.recordings(start):
                     print(raw.hex())
                     try:
