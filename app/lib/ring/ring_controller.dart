@@ -12,6 +12,7 @@ import '../analysis/battery.dart';
 import '../data/health_export.dart';
 import '../data/record_store.dart';
 import '../analysis/daily.dart';
+import '../demo.dart';
 import '../ui/widget_image.dart';
 import 'identity.dart';
 import 'protocol.dart';
@@ -47,6 +48,9 @@ class RingController extends ChangeNotifier {
   String? message;
   final List<Record> records = [];
   int? lastIndex;
+
+  /// Demo mode (lib/demo.dart): generated readings, no Bluetooth. Never set in a normal build.
+  bool demo = false;
 
   StreamSubscription<BatteryState>? _stateSub;
   StreamSubscription<LiveHr>? _liveSub;
@@ -258,6 +262,11 @@ class RingController extends ChangeNotifier {
   }
 
   Future<void> loadEvents() async {
+    if (demo) {
+      events = demoEvents();
+      notifyListeners();
+      return;
+    }
     final c = client;
     if (c == null) return;
     try {
