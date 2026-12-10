@@ -71,8 +71,11 @@ void seedDemo(RingController ring, {String scene = kDemoScene}) {
 @visibleForTesting
 List<Record> demoRecords({required int nights, DateTime? now}) {
   final rnd = math.Random(7);
-  final end = now ?? DateTime.now();
-  final today = DateTime(end.year, end.month, end.day);
+  final clock = now ?? DateTime.now();
+  final today = DateTime(clock.year, clock.month, clock.day);
+  // Run to mid-afternoon even at night, so the screenshots show a full night and part of a day.
+  final afternoon = today.add(const Duration(hours: 15, minutes: 30));
+  final end = clock.isAfter(afternoon) ? clock : afternoon;
   final from = nights == 0
       ? today.add(const Duration(hours: 7))
       : today.subtract(Duration(days: nights)).add(const Duration(hours: 7));
