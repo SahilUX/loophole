@@ -55,7 +55,7 @@ void showAboutSheet(BuildContext context) => showBrandSheet<void>(
           child: CustomPaint(
             foregroundPainter: _PinkRing(),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
               child: Text('Loophole', style: Txt.display(48, color: c.ink)),
             ),
           ),
@@ -101,7 +101,13 @@ void showAboutSheet(BuildContext context) => showBrandSheet<void>(
                             text: 'Sahil Saleem',
                             style: TextStyle(fontWeight: FontWeight.w900),
                           ),
-                          TextSpan(text: ' ↗'),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(Icons.north_east, size: 18),
+                            ),
+                          ),
                         ],
                       ),
                     ),

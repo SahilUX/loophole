@@ -49,7 +49,10 @@ class _PairScreenState extends State<PairScreen> {
       _problem = _Problem.none;
       _waitedLong = false;
     });
-    if (!kDemo && !await RingController.ensurePermissions()) {
+    final denied = kDemo
+        ? kDemoScene == 'pair-denied'
+        : !await RingController.ensurePermissions();
+    if (denied) {
       setState(() => _problem = _Problem.denied);
       return;
     }
@@ -57,7 +60,9 @@ class _PairScreenState extends State<PairScreen> {
     _patience = Timer(const Duration(seconds: 20), () {
       if (mounted) setState(() => _waitedLong = true);
     });
-    final stream = kDemo
+    final stream = kDemo && kDemoScene == 'pair-none'
+        ? const Stream<FoundRing>.empty()
+        : kDemo
         ? Stream.periodic(
             const Duration(milliseconds: 700),
             (i) => FoundRing(

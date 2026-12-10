@@ -380,28 +380,6 @@ class _ArcPainter extends CustomPainter {
       o.value != value || o.color != color || o.track != track;
 }
 
-/// Recovery gauge for the amber block: a #111 arc on a translucent track.
-class ScoreGauge extends StatelessWidget {
-  const ScoreGauge({super.key, required this.score, this.size = 64});
-  final int? score;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox.square(
-      dimension: size,
-      child: CustomPaint(
-        painter: _ArcPainter(
-          (score ?? 0) / 100,
-          Brand.black.withValues(alpha: 0.14),
-          Brand.black,
-          size * 0.12,
-        ),
-      ),
-    ),
-  );
-}
-
 /// Tick dial for live heart rate: ink ticks, an amber marker at the value.
 class TickDial extends StatelessWidget {
   const TickDial({

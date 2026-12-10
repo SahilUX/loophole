@@ -49,7 +49,8 @@ Loophole has no server and no code that sends data to one. A release build of th
 
 - Readings are stored in the app. On Android, Loophole asks the system to leave everything it stores out of cloud backups, transfers to another phone, and (from Android 16 QPR2) transfers to an iPhone. On an iPhone, it marks the readings folder as left out of backups. The app's settings, which include the ring's Bluetooth name, can still be in an iPhone backup. I haven't tested any backup or transfer, and some phone makers may not follow the Android setting.
 - Readings leave the app when you export the CSV or turn on Health Connect. What happens to them after that, including any sync, is up to the app that gets them. Loophole writes heart rate, HRV, SpO2, steps and sleep to Health Connect and asks for write access only. Exporting leaves a copy of the CSV in the app's temporary folder until the next export replaces it or the system clears it.
-- A ring's Bluetooth name holds its hardware address (on my ring the two match). The app shows it on the pairing screen, and `loophole-ring scan` prints it. Elsewhere the app says "your ring" and shows errors by type, and the dashboard numbers the rings. The name is stored in the app's settings and file names, and the app's system logs may hold what Bluetooth libraries write there.
+- A ring's Bluetooth name holds its hardware address (on my ring the two match). The app's pairing screen shows only its last four characters ("Ring ending 4F2A"), and `loophole-ring scan` prints it. Elsewhere the app says "your ring" and shows errors by type, and the dashboard numbers the rings. The name is stored in the app's settings and file names, and the app's system logs may hold what Bluetooth libraries write there.
+- The About sheet has links to the privacy policy, the source code and a feedback email address. Tapping one hands it to your browser or mail app (through the `url_launcher` plugin); Loophole itself makes no network request, and nothing is opened unless you tap.
 
 ## Layout
 
@@ -78,11 +79,16 @@ For iOS, copy `ios/Flutter/Signing.example.xcconfig` to `ios/Flutter/Signing.loc
 
 The icon's source is `icon/loophole.svg`. After changing it, run `swift scripts/make_icons.swift` from the repository root and redo the Android vectors in `android/app/src/main/res/drawable`.
 
-- Today: experimental recovery score from personal baselines, live heart rate, battery, steps, worn time
+- Today: experimental recovery score from personal baselines, live heart rate, battery, steps, worn time, and guided breathing
 - Sleep: overnight estimate with a still/restless timeline, heart rate and HRV charts, and night history
 - Trends: 7 and 30 days of lowest heart rate, HRV, skin temperature, sleep and steps
-- Breathe: guided paced breathing with heart rate from the ring
-- Ring: battery details, battery modes, SpO2 sensing, firmware, the ring's activity log, CSV export, and writing readings to Health Connect (Android)
+- Ring: the one settings page. Battery details, battery modes, SpO2 sensing, light or dark, the ring's activity log, CSV export, writing readings to Health Connect (Android) and About
+
+The look follows the 2026 redesign in `docs/redesign-2026.md`. The type is Archivo, bundled in the app under the SIL Open Font License.
+
+### Demo mode
+
+`flutter run --dart-define=LOOPHOLE_DEMO=true` starts the app with generated readings (a fixed seed, not a real ring) and no Bluetooth or Health Connect writes. It exists for screenshots on a simulator. `--dart-define=LOOPHOLE_SCENE=` picks a state: `full` (default), `learning`, `empty`, `lost`, `pair`, `pair-none` or `pair-denied`. A normal build has demo mode off.
 
 ## Python tools
 
@@ -116,7 +122,7 @@ The [Gadgetbridge](https://gadgetbridge.org/) project documented this ring befor
 
 ## Third-party licences
 
-The Dart packages are MIT, BSD or Apache-2.0. The native Android and iOS libraries are Apache-2.0, BSD-3-Clause, MIT or CC0 by their published metadata, which I read for every Android library in the release build (two inherit it from a parent project). The app has a Licences entry on the Ring screen that should list them. This is my reading, not legal advice.
+The Dart packages are MIT, BSD or Apache-2.0. The native Android and iOS libraries are Apache-2.0, BSD-3-Clause, MIT or CC0 by their published metadata, which I read for every Android library in the release build (two inherit it from a parent project). The Archivo font is under the SIL Open Font License 1.1. The app's About sheet, on the Ring page, has an Open-source licences entry that should list them all. This is my reading, not legal advice.
 
 ## Licence
 

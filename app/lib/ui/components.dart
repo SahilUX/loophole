@@ -304,9 +304,12 @@ class HandUnderline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: Size(width, 12),
-      painter: _UnderlinePainter(color ?? Brand.amber),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: CustomPaint(
+        size: Size(width, 12),
+        painter: _UnderlinePainter(color ?? Brand.amber),
+      ),
     ),
   );
 }
@@ -349,9 +352,15 @@ class RingGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: Size.square(size),
-      painter: _GlyphPainter(color ?? context.brand.ink),
+    // Align keeps the glyph its own size inside a list, which stretches its children.
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(painter: _GlyphPainter(color ?? context.brand.ink)),
+      ),
     ),
   );
 }
@@ -662,6 +671,7 @@ Future<T?> showBrandSheet<T>(
             ),
           ),
           Flexible(
+            fit: tall ? FlexFit.tight : FlexFit.loose,
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 gutter,
@@ -688,6 +698,7 @@ class Readable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
+    heightFactor: 1, // never grow taller than the child (it may sit in a bottom bar)
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: max),
       child: child,

@@ -4,9 +4,11 @@
 
 Status: proposed for Sahil's review, 3 December 2026. Revised 4 December 2026 after his round 3 rules (no eyebrow text, no handwritten type, no white on amber or lime, ink primary buttons, a standard About).
 
+**Built 11 December 2026** on the recommended pick for every decision (D18 as decided in PR #6). The app follows the page rules in section 1e of sahilsaleem.com's `design.md`; see [Page rules (1e)](#page-rules-1e) for how each page meets them and where the build departs from this proposal. Screenshots of the app before and after, from a simulator and an emulator in demo mode, are in [redesign-2026/screens](redesign-2026/screens/index.html).
+
 This brings Loophole into Sahil's brand, direction H, the same system as sahilsaleem.com. Loophole's accent is amber. It keeps every screen and interaction the app has today, and changes how they look.
 
-**No app code changes and no build start until Sahil agrees this design and says go.** Agreeing this document is not a go. This PR holds the proposal, a clickable prototype at [prototype/index.html](prototype/index.html), and a PNG of each screen in [prototype/screens](prototype/screens). It changes no app behaviour, builds nothing and uploads nothing.
+This document was written before the build (Sahil said go on 10 December 2026). Its PR held the proposal, a clickable prototype at [prototype/index.html](prototype/index.html), and a PNG of each screen in [prototype/screens](prototype/screens). That PR changed no app behaviour.
 
 Open the prototype on a phone. Use the Index button to jump to any screen. The controls at the top switch iPhone and Android, light and dark, and the card style. Every decision below is labelled on the screen it affects (D1, D2 and so on). Tap a label to read it.
 
@@ -148,6 +150,38 @@ Short and plain, in sentence case. The app's wording stays wherever it already w
 | Reordering uses a drag handle | Nothing in Loophole is reordered today, so nothing is proposed. If tiles ever become orderable, use a drag handle. The grabber at the top of a drawer is for dragging the drawer, not for reordering. |
 | Details open in a drawer | Day detail, Breathe, Ring activity, Licences, the sleep explainer, About and Appearance become drawers over the current screen (D7). The battery sheet already is one. |
 | Every chart shown without a tap, a tap opens a drawer | All charts are drawn on Today's day drawer, Sleep and Trends. A tap on a Sleep or Trends chart opens a drawer with a bigger chart you can touch to read a point, the lowest, average and highest, and the days as a list (D8). |
+
+## Page rules (1e)
+
+The app follows section 1e of the brand's `design.md` (sahilsaleem.com, "Page rules: hierarchy, lists, actions"). In short:
+
+1. **One CTA.** A flow or form pins one filled ink button at the bottom, above any tab bar. Other pages pin none.
+2. **Hierarchy.** One hero element or number and a large title. Main content at full weight. Secondary things smaller, muted or one level deeper.
+3. **Lists.** Roomy rows of name, status and one line. Details and actions open on the item's page or a sheet. Adding is a + at the top right.
+4. **Actions by kind.** Edit is an icon beside what it changes. Destructive is alone at the bottom, a filled red button with a trash icon, then a confirm. Neutral is plain text. Never a row of same-looking buttons.
+5. **No "system colours".** Appearance is Light or Dark, both brand. Until you choose, the app follows the phone's light or dark setting, still in brand colours. There is no third option.
+
+Where this proposal and 1e disagree, 1e wins. The build changes three things from the proposal above:
+
+- **Sync is an icon at the top right of Today, not a pinned button.** Today is a dashboard, not a flow, so 1e gives it no pinned CTA. The icon spins while syncing.
+- **The recovery gauge is gone.** The amber block already has the number as its hero, and the gauge said the same thing twice.
+- **Appearance is a Light/Dark control on the Ring page, not a drawer with a "System" choice** (1e.4).
+
+| Page | Hero and title | Pinned CTA | Lists | Actions |
+| --- | --- | --- | --- | --- |
+| Pairing (scanning, found, none, Bluetooth off) | "Find your ring" (or "Allow Bluetooth"), rings as roomy rows | "Use this ring" or "Allow Bluetooth", pinned | One row per ring: "Ring ending 4F2A", signal | "Scan again" is plain text under the CTA |
+| Today | Greeting as title, amber recovery block is the hero | None (dashboard) | Tiles open the day sheet | Sync is an icon at the top right. Measure and Stop are plain text. Breathwork is a row |
+| Day sheet | Date as title, sleep summary as hero | "Done" in the sheet header | — | Day arrows sit by the title |
+| Breathe sheet | Breathing circle | "Start", then "End session", pinned | — | Length is a segmented control |
+| Battery sheet | Battery ring and estimate | — | Detail rows | — |
+| Sleep | "Sleep" title, amber block with time asleep | None | "All nights" opens a sheet of roomy rows | "All nights" and "How sleep is estimated" are plain text |
+| Chart sheet | Chart name, Lowest/Average/Highest | — | Rows of days when 31 or fewer | — |
+| Trends | "Trends" title, average sleep as hero | None | — | 7 d / 30 d control at the top right |
+| Ring (settings, the one entry point) | Battery ring as hero | None | Rows: Ring activity, Export my data, Add the widget (Android), About | Switches for settings. Export is a row. "Forget this ring" alone at the bottom: filled red with a trash icon, then a confirm |
+| Ring activity sheet | Title, Simple/All control | — | One row per event | — |
+| About sheet | Icon, name and version | — | Rows: Privacy policy, Send feedback, Open-source licences, GitHub | — |
+
+Nothing in Loophole is a list you add to, so no page has a +.
 
 ## Screens
 

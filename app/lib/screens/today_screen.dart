@@ -360,11 +360,6 @@ class _RecoveryBlock extends StatelessWidget {
                   style: Txt.text(22, weight: FontWeight.w800, color: ink),
                 ),
               ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: ScoreGauge(score: r?.score, size: 64),
-              ),
             ],
           ),
           const SizedBox(height: 12),

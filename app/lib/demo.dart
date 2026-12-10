@@ -13,7 +13,8 @@ import 'ring/ring_controller.dart';
 const kDemo = bool.fromEnvironment('LOOPHOLE_DEMO');
 
 /// Which state to show: `full` (three weeks of nights), `learning` (two nights), `empty` (a new ring),
-/// `lost` (stored readings, no connection) or `pair` (no ring chosen yet).
+/// `lost` (stored readings, no connection), or the pairing screen: `pair` (two made-up rings found), `pair-none`
+/// (nothing found) and `pair-denied` (Bluetooth permission refused).
 const kDemoScene = String.fromEnvironment(
   'LOOPHOLE_SCENE',
   defaultValue: 'full',
@@ -24,7 +25,7 @@ const demoRingNames = ['UH_0000DEMO4F2A', 'UH_0000DEMO91C7'];
 
 /// Fill [ring] with generated readings for [scene] instead of loading or connecting.
 void seedDemo(RingController ring, {String scene = kDemoScene}) {
-  if (scene == 'pair') return;
+  if (scene.startsWith('pair')) return;
   ring
     ..demo = true
     ..ringId = 'demo'

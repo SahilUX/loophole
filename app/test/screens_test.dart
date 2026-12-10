@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:loophole/ui/components.dart';
 import 'package:loophole/demo.dart';
 import 'package:loophole/main.dart';
 import 'package:loophole/ring/ring_controller.dart';
@@ -97,7 +98,15 @@ void main() {
         await _pump(t, scene: scene, b: b);
         if (scene == 'pair') {
           await t.pump(const Duration(seconds: 2));
-          expect(find.text('Use this ring'), findsOneWidget);
+          expect(find.text('Find your ring').hitTestable(), findsOneWidget);
+          // The one CTA is pinned at the bottom of the screen.
+          final cta = t.getRect(find.text('Use this ring'));
+          expect(cta.center.dy, greaterThan(852 * 0.8));
+          // The ring glyph keeps its size inside the list.
+          final glyph = t.getSize(
+            find.descendant(of: find.byType(RingGlyph), matching: find.byType(CustomPaint)),
+          );
+          expect(glyph, const Size.square(56));
           return;
         }
         for (final tab in ['Sleep', 'Trends', 'Ring']) {
