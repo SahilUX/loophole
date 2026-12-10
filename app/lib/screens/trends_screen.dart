@@ -1,10 +1,11 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../analysis/daily.dart';
 import '../ring/ring_controller.dart';
-import '../ui/visuals.dart';
-import '../ui/widgets.dart';
+import '../ui/brand.dart';
+import '../ui/charts.dart';
+import '../ui/components.dart';
+import 'chart_sheet.dart';
 
 class TrendsScreen extends StatefulWidget {
   const TrendsScreen({super.key, required this.ring});
@@ -22,7 +23,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
     return ListenableBuilder(
       listenable: widget.ring,
       builder: (context, _) {
-        final t = Theme.of(context).textTheme;
+        final c = context.brand;
         final recs = widget.ring.records;
         final ns = nights(recs, days: _days);
         final totals = dailyTotals(recs, days: _days);
@@ -34,161 +35,156 @@ class _TrendsScreenState extends State<TrendsScreen> {
           return '${d.day}/${d.month}';
         }
 
+        String day(double v) => dayLabel(first.add(Duration(days: v.round())));
+
         Widget nightly(
           String title,
           String unit,
           double? Function(Night) f, {
           int digits = 0,
-          Color? color,
-          IconData icon = Icons.show_chart,
-        }) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: SectionCard(
+        }) {
+          final pts = [
+            for (final n in ns)
+              if (f(n) != null) (x(n.day), f(n)!),
+          ];
+          final avg = average(pts.map((p) => p.$2));
+          return _Trend(
             title: title,
-            icon: icon,
-            color: color,
-            trailing: Text(unit, style: t.bodySmall),
+            meta: avg == null
+                ? unit
+                : 'avg ${avg.toStringAsFixed(digits)} $unit',
+            onOpen: () => showChartSheet(
+              context,
+              title: title,
+              unit: unit,
+              points: pts,
+              minX: 0,
+              maxX: (_days - 1).toDouble(),
+              xLabel: day,
+              digits: digits,
+            ),
             child: TimeLineChart(
-              points: [
-                for (final n in ns)
-                  if (f(n) != null) (x(n.day), f(n)!),
-              ],
+              points: pts,
               minX: 0,
               maxX: (_days - 1).toDouble(),
               digits: digits,
+              unit: unit,
               gap: 1.5, // connect consecutive nights only
               xLabel: label,
-              color: color,
+              xTicks: _days == 7 ? 3 : 4,
+              height: 130,
             ),
-          ),
+          );
+        }
+
+        final sleepAvg = average(
+          ns.map((n) => n.sleep.duration.inMinutes.toDouble()),
+        );
+        final stepsAvg = average(
+          totals.where((t) => t.steps > 0).map((t) => t.steps.toDouble()),
         );
 
         return SafeArea(
+          bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
             children: [
-              Row(
-                children: [
-                  const Expanded(child: Caps('Trends', color: Colors.white70)),
-                  SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment(value: 7, label: Text('7 d')),
-                      ButtonSegment(value: 30, label: Text('30 d')),
+              Readable(
+                max: 1040,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ScreenTitle(
+                      'Trends',
+                      trailing: Segmented<int>(
+                        values: const [7, 30],
+                        labels: const ['7 d', '30 d'],
+                        selected: _days,
+                        onChanged: (d) => setState(() => _days = d),
+                      ),
+                    ),
+                    if (ns.isEmpty) ...[
+                      Text(
+                        'No nights yet',
+                        style: Txt.display(32, color: c.ink),
+                      ),
+                      const SizedBox(height: 6),
+                      const HandUnderline(),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Nightly trends appear after a few nights wearing the ring.',
+                        style: Txt.body(color: c.ink),
+                      ),
+                    ] else ...[
+                      Stat(
+                        hoursMinutes(Duration(minutes: sleepAvg?.round() ?? 0)),
+                        'Average sleep, ${ns.length} ${ns.length == 1 ? 'night' : 'nights'} · estimate',
+                        size: 64,
+                      ),
+                      const SizedBox(height: 4),
+                      nightly(
+                        'Sleep',
+                        'h',
+                        (n) => n.sleep.duration.inMinutes / 60,
+                        digits: 1,
+                      ),
                     ],
-                    selected: {_days},
-                    onSelectionChanged: (s) => setState(() => _days = s.first),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (ns.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    'Nightly trends appear after a few nights wearing the ring.',
-                    style: t.bodyMedium,
-                  ),
-                ),
-              if (ns.isNotEmpty) ...[
-                nightly(
-                  'Lowest heart rate',
-                  'bpm',
-                  (n) => n.lowestHr?.toDouble(),
-                  icon: Icons.favorite,
-                  color: Palette.heart,
-                ),
-                nightly(
-                  'Overnight HRV',
-                  'ms',
-                  (n) => n.hrv,
-                  color: Palette.hrv,
-                  icon: Icons.monitor_heart_outlined,
-                ),
-                nightly(
-                  'Skin temperature',
-                  '°C',
-                  (n) => n.skinTemp,
-                  digits: 1,
-                  color: Palette.temp,
-                  icon: Icons.thermostat,
-                ),
-                nightly(
-                  'Sleep',
-                  'hours',
-                  (n) => n.sleep.duration.inMinutes / 60,
-                  digits: 1,
-                  icon: Icons.bedtime,
-                  color: Palette.sleep,
-                ),
-              ],
-              SectionCard(
-                title: 'Steps',
-                icon: Icons.directions_walk,
-                color: Palette.steps,
-                child: SizedBox(
-                  height: 140,
-                  child: BarChart(
-                    BarChartData(
-                      gridData: const FlGridData(show: false),
-                      borderData: FlBorderData(show: false),
-                      titlesData: FlTitlesData(
-                        topTitles: const AxisTitles(),
-                        rightTitles: const AxisTitles(),
-                        leftTitles: const AxisTitles(),
-                        bottomTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            getTitlesWidget: (v, m) =>
-                                _days == 7 || v.toInt() % 5 == 0
-                                ? Text(
-                                    _days == 7
-                                        ? weekdays[totals[v.toInt()]
-                                                      .day
-                                                      .weekday -
-                                                  1]
-                                              .substring(0, 2)
-                                        : '${totals[v.toInt()].day.day}',
-                                    style: t.labelSmall,
-                                  )
-                                : const SizedBox.shrink(),
+                    Columns(
+                      left: [
+                        if (ns.isNotEmpty) ...[
+                          nightly(
+                            'Lowest heart rate',
+                            'bpm',
+                            (n) => n.lowestHr?.toDouble(),
+                          ),
+                          nightly('Overnight HRV', 'ms', (n) => n.hrv),
+                          nightly(
+                            'Skin temperature',
+                            '°C',
+                            (n) => n.skinTemp,
+                            digits: 1,
+                          ),
+                        ],
+                      ],
+                      right: [
+                        _Trend(
+                          title: 'Steps',
+                          meta: stepsAvg == null
+                              ? null
+                              : 'avg ${stepsAvg.round()} a day',
+                          child: Bars(
+                            values: [
+                              for (final t in totals) t.steps.toDouble(),
+                            ],
+                            labels: [
+                              for (final (i, t) in totals.indexed)
+                                _days == 7
+                                    ? weekdays[t.day.weekday - 1].substring(
+                                        0,
+                                        2,
+                                      )
+                                    : (i % 5 == 0 ? '${t.day.day}' : ''),
+                            ],
+                            selected: totals.length - 1,
+                            unit: 'steps',
+                            height: 130,
                           ),
                         ),
-                      ),
-                      barGroups: [
-                        for (var i = 0; i < totals.length; i++)
-                          BarChartGroupData(
-                            x: i,
-                            barRods: [
-                              BarChartRodData(
-                                toY: totals[i].steps.toDouble(),
-                                color: Palette.steps,
-                                width: _days == 7 ? 18 : 6,
-                                borderRadius: BorderRadius.circular(3),
-                              ),
+                        _Trend(
+                          title: 'Time wearing the ring',
+                          meta: 'last 7 days',
+                          child: Column(
+                            children: [
+                              for (final d in totals.reversed.take(7))
+                                _WornRow(
+                                  label: weekdays[d.day.weekday - 1],
+                                  hours: d.worn.inMinutes / 60,
+                                ),
                             ],
                           ),
+                        ),
                       ],
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SectionCard(
-                title: 'Time wearing the ring',
-                icon: Icons.timer_outlined,
-                color: Palette.sleep,
-                child: Wrap(
-                  spacing: 24,
-                  runSpacing: 8,
-                  children: [
-                    for (final d in totals.reversed.take(7))
-                      Metric(
-                        weekdays[d.day.weekday - 1],
-                        d.worn.inMinutes == 0
-                            ? '–'
-                            : (d.worn.inMinutes / 60).toStringAsFixed(1),
-                        unit: 'h',
-                      ),
                   ],
                 ),
               ),
@@ -196,6 +192,104 @@ class _TrendsScreenState extends State<TrendsScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _Trend extends StatelessWidget {
+  const _Trend({
+    required this.title,
+    required this.child,
+    this.meta,
+    this.onOpen,
+  });
+  final String title;
+  final String? meta;
+  final Widget child;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.brand;
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: onOpen != null,
+            child: InkWell(
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(title, style: Txt.rowTitle(color: c.ink)),
+                    ),
+                    if (meta != null)
+                      Text(meta!, style: Txt.meta(color: c.mute)),
+                    if (onOpen != null)
+                      Icon(Icons.chevron_right, color: c.mute),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// A day's worn time as a thin ink bar out of 24 hours.
+class _WornRow extends StatelessWidget {
+  const _WornRow({required this.label, required this.hours});
+  final String label;
+  final double hours;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.brand;
+    return Semantics(
+      label:
+          '$label: ${hours == 0 ? 'not worn' : '${hours.toStringAsFixed(1)} hours'}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 44,
+              child: Text(label, style: Txt.meta(color: c.mute)),
+            ),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: Stack(
+                  children: [
+                    Container(height: 8, color: c.fill),
+                    FractionallySizedBox(
+                      widthFactor: (hours / 24).clamp(0, 1),
+                      child: Container(height: 8, color: c.ink),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 56,
+              child: Text(
+                hours == 0 ? '–' : '${hours.toStringAsFixed(1)} h',
+                textAlign: TextAlign.right,
+                style: Txt.text(14, weight: FontWeight.w700, color: c.ink),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

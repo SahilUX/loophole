@@ -1,10 +1,11 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../analysis/daily.dart';
 import '../ring/ring_controller.dart';
-import '../ui/visuals.dart';
-import '../ui/widgets.dart';
+import '../ui/brand.dart';
+import '../ui/charts.dart';
+import '../ui/components.dart';
+import 'chart_sheet.dart';
 
 class SleepScreen extends StatefulWidget {
   const SleepScreen({super.key, required this.ring});
@@ -22,223 +23,229 @@ class _SleepScreenState extends State<SleepScreen> {
     return ListenableBuilder(
       listenable: widget.ring,
       builder: (context, _) {
-        final t = Theme.of(context).textTheme;
+        final c = context.brand;
         final ns = nights(widget.ring.records, days: 30);
-        if (ns.isEmpty) {
-          Widget step(IconData icon, Color c, String text) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              children: [
-                IconChip(icon, c, size: 38),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(text, style: const TextStyle(fontSize: 15)),
-                ),
-              ],
-            ),
-          );
-          return SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                const Caps('Sleep', color: Colors.white70),
-                const SizedBox(height: 24),
-                Center(
-                  child: SizedBox(
-                    width: 190,
-                    height: 190,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            Palette.sleep.withValues(alpha: 0.45),
-                            Palette.sleep.withValues(alpha: 0.08),
-                            Colors.transparent,
-                          ],
-                          center: const Alignment(-0.3, -0.3),
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.bedtime,
-                        size: 72,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Center(
-                  child: Text(
-                    'No nights yet',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                step(
-                  Icons.battery_charging_full,
-                  Palette.battery,
-                  'Charge the ring before bed',
-                ),
-                step(
-                  Icons.back_hand_outlined,
-                  Palette.hrv,
-                  'Wear it snugly on your finger',
-                ),
-                step(
-                  Icons.phone_android,
-                  Palette.sleep,
-                  'Keep the ring near your phone when you want to sync',
-                ),
-                step(
-                  Icons.wb_sunny_outlined,
-                  Palette.temp,
-                  'Open the app in the morning to sync your night',
-                ),
-              ],
-            ),
-          );
-        }
+        if (ns.isEmpty) return const _NoNights();
         final i = (_pick ?? ns.length - 1).clamp(0, ns.length - 1);
         final n = ns[i];
         final rec = recovery(ns, n);
         final b = rec.baseline;
         final s = n.sleep;
         final x0 = s.start.toDouble(), x1 = s.end.toDouble();
+        String? vs(double? v, double? usual, String unit, [int digits = 0]) =>
+            b.ready && v != null && usual != null
+            ? '${signed(v - usual, digits)} $unit vs usual'
+            : null;
+        final hrPts = [
+          for (final r in s.records)
+            if (r.validHr != null)
+              (r.timestamp.toDouble(), r.validHr!.toDouble()),
+        ];
+        final hrvPts = [
+          for (final r in s.records)
+            if (r.validHrv != null)
+              (r.timestamp.toDouble(), r.validHrv!.toDouble()),
+        ];
+        String clock(double v) => hm(v.round());
+        final shown = ns.length > 14 ? ns.sublist(ns.length - 14) : ns;
+        final offset = ns.length - shown.length;
+
+        Widget overnight(
+          String title,
+          String unit,
+          List<(double, double)> pts,
+          double? usual,
+        ) => _ChartBlock(
+          title: title,
+          meta: unit,
+          onOpen: () => showChartSheet(
+            context,
+            title: title,
+            unit: unit,
+            points: pts,
+            minX: x0,
+            maxX: x1,
+            xLabel: clock,
+            baseline: b.ready ? usual : null,
+            gap: 20 * 60,
+            note: b.ready
+                ? 'The dashed line is your usual value from earlier nights.'
+                : null,
+          ),
+          child: TimeLineChart(
+            points: pts,
+            minX: x0,
+            maxX: x1,
+            unit: unit,
+            xLabel: clock,
+            baseline: b.ready ? usual : null,
+          ),
+        );
+
         return SafeArea(
+          bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text('Sleep', style: t.headlineSmall)),
-                  IconButton(
-                    onPressed: i > 0
-                        ? () => setState(() => _pick = i - 1)
-                        : null,
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Text(
-                    '${weekdays[n.day.weekday - 1]} ${n.day.day}/${n.day.month}',
-                    style: t.titleSmall,
-                  ),
-                  IconButton(
-                    onPressed: i < ns.length - 1
-                        ? () => setState(() => _pick = i + 1)
-                        : null,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SectionCard(
+              Readable(
+                max: 1040,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Metric('Time asleep', hoursMinutes(s.duration), big: true),
-                    Text(
-                      '${hm(s.start)} – ${hm(s.end)} · estimate',
-                      style: t.bodySmall,
+                    ScreenTitle(
+                      'Sleep',
+                      trailing: _NightPicker(
+                        label: dayLabel(n.day),
+                        onBack: i > 0
+                            ? () => setState(() => _pick = i - 1)
+                            : null,
+                        onNext: i < ns.length - 1
+                            ? () => setState(() => _pick = i + 1)
+                            : null,
+                      ),
                     ),
-                    const SizedBox(height: 14),
-                    _Timeline(night: n),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 24,
-                      runSpacing: 12,
-                      children: [
-                        Metric(
-                          'Lowest HR',
-                          '${n.lowestHr ?? '–'}',
-                          unit: 'bpm',
-                          delta:
-                              b.ready &&
-                                  n.lowestHr != null &&
-                                  b.lowestHr != null
-                              ? '${signed(n.lowestHr! - b.lowestHr!)} vs usual'
-                              : null,
+                    Columns(
+                      left: [
+                        HeroBlock(
+                          label:
+                              'Time asleep ${hoursMinutes(s.duration)}, ${hm(s.start)} to ${hm(s.end)}, estimate',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                hoursMinutes(s.duration),
+                                style: Txt.display(64, color: Brand.onAccent),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Time asleep',
+                                style: Txt.text(
+                                  18,
+                                  weight: FontWeight.w800,
+                                  color: Brand.onAccent,
+                                ),
+                              ),
+                              Text(
+                                '${hm(s.start)} to ${hm(s.end)} · estimate',
+                                style: Txt.body(color: Brand.onAccent),
+                              ),
+                              const SizedBox(height: 18),
+                              _Timeline(night: n),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Text(
+                                    hm(s.start),
+                                    style: Txt.meta(color: Brand.onAccent),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    'Dark marks: restless',
+                                    style: Txt.meta(color: Brand.onAccent),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    hm(s.end),
+                                    style: Txt.meta(color: Brand.onAccent),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                        Metric(
-                          'HRV',
-                          n.hrv == null ? '–' : n.hrv!.round().toString(),
-                          unit: 'ms',
-                          delta: b.ready && n.hrv != null && b.hrv != null
-                              ? '${signed(n.hrv! - b.hrv!)} vs usual'
-                              : null,
+                        const SizedBox(height: 24),
+                        _StatGrid(
+                          stats: [
+                            Stat(
+                              '${n.lowestHr ?? '–'}',
+                              'Lowest heart rate',
+                              unit: 'bpm',
+                              note: vs(
+                                n.lowestHr?.toDouble(),
+                                b.lowestHr,
+                                'bpm',
+                              ),
+                            ),
+                            Stat(
+                              n.hrv == null ? '–' : '${n.hrv!.round()}',
+                              'HRV',
+                              unit: 'ms',
+                              note: vs(n.hrv, b.hrv, 'ms'),
+                            ),
+                            Stat(
+                              n.skinTemp == null
+                                  ? '–'
+                                  : n.skinTemp!.toStringAsFixed(1),
+                              'Skin temperature',
+                              unit: '°C',
+                              note: vs(n.skinTemp, b.skinTemp, '°C', 1),
+                            ),
+                            Stat(
+                              '${(n.restlessness * 100).round()}',
+                              'Restless',
+                              unit: '%',
+                            ),
+                          ],
                         ),
-                        Metric(
-                          'Skin temp',
-                          n.skinTemp == null
-                              ? '–'
-                              : n.skinTemp!.toStringAsFixed(1),
-                          unit: '°C',
-                          delta:
-                              b.ready &&
-                                  n.skinTemp != null &&
-                                  b.skinTemp != null
-                              ? '${signed(n.skinTemp! - b.skinTemp!, 1)} vs usual'
-                              : null,
+                      ],
+                      right: [
+                        overnight(
+                          'Heart rate overnight',
+                          'bpm',
+                          hrPts,
+                          b.lowestHr,
                         ),
-                        Metric(
-                          'Restless',
-                          '${(n.restlessness * 100).round()}',
-                          unit: '%',
+                        overnight('HRV overnight', 'ms', hrvPts, b.hrv),
+                        _ChartBlock(
+                          title: 'Recent nights',
+                          meta: 'tap a night',
+                          child: Bars(
+                            values: [
+                              for (final x in shown)
+                                x.sleep.duration.inMinutes / 60,
+                            ],
+                            labels: [
+                              for (final x in shown)
+                                weekdays[x.day.weekday - 1].substring(0, 1),
+                            ],
+                            selected: i - offset,
+                            unit: 'h',
+                            digits: 1,
+                            showAxis: true,
+                            axisLabel: (v) => '${v.round()}h',
+                            onTap: (j) => setState(() => _pick = offset + j),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: QuietButton(
+                            'All nights',
+                            icon: Icons.list,
+                            onPressed: () => _showNights(
+                              context,
+                              ns,
+                              (j) => setState(() => _pick = j),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'An estimate from how still you were while the ring had a heart rate. Not checked on a '
+                          'real night, and no sleep stages.',
+                          style: Txt.meta(color: c.mute),
+                        ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: QuietButton(
+                            'How sleep is estimated',
+                            onPressed: () => _showHow(context),
+                          ),
                         ),
                       ],
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              SectionCard(
-                title: 'Heart rate overnight',
-                icon: Icons.favorite,
-                color: Palette.heart,
-                child: TimeLineChart(
-                  points: [
-                    for (final r in s.records)
-                      if (r.validHr != null)
-                        (r.timestamp.toDouble(), r.validHr!.toDouble()),
-                  ],
-                  minX: x0,
-                  maxX: x1,
-                  xLabel: (v) => hm(v.round()),
-                  baseline: b.ready ? b.lowestHr : null,
-                ),
-              ),
-              const SizedBox(height: 12),
-              SectionCard(
-                title: 'HRV overnight',
-                icon: Icons.monitor_heart_outlined,
-                color: Palette.hrv,
-                child: TimeLineChart(
-                  points: [
-                    for (final r in s.records)
-                      if (r.validHrv != null)
-                        (r.timestamp.toDouble(), r.validHrv!.toDouble()),
-                  ],
-                  minX: x0,
-                  maxX: x1,
-                  xLabel: (v) => hm(v.round()),
-                  color: Theme.of(context).colorScheme.tertiary,
-                  baseline: b.ready ? b.hrv : null,
-                ),
-              ),
-              const SizedBox(height: 12),
-              SectionCard(
-                title: 'Last nights',
-                icon: Icons.bedtime,
-                color: Palette.sleep,
-                child: _History(
-                  nights: ns,
-                  onPick: (j) => setState(() => _pick = j),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Sleep is estimated from how still you were while the ring had a heart rate. This hasn\'t been checked on a '
-                'real night, and there are no sleep stages. The dashed line is your usual value from earlier nights.',
-                style: t.bodySmall,
               ),
             ],
           ),
@@ -248,106 +255,257 @@ class _SleepScreenState extends State<SleepScreen> {
   }
 }
 
-/// Still vs restless bands across the night.
+class _NightPicker extends StatelessWidget {
+  const _NightPicker({required this.label, this.onBack, this.onNext});
+  final String label;
+  final VoidCallback? onBack, onNext;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        tooltip: 'Night before',
+        onPressed: onBack,
+        icon: const Icon(Icons.chevron_left),
+      ),
+      Text(label, style: Txt.rowTitle(color: context.brand.ink)),
+      IconButton(
+        tooltip: 'Night after',
+        onPressed: onNext,
+        icon: const Icon(Icons.chevron_right),
+      ),
+    ],
+  );
+}
+
+/// A chart with its heading; the heading row opens the chart's drawer.
+class _ChartBlock extends StatelessWidget {
+  const _ChartBlock({
+    required this.title,
+    required this.child,
+    this.meta,
+    this.onOpen,
+  });
+  final String title;
+  final String? meta;
+  final Widget child;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.brand;
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: onOpen != null,
+            child: InkWell(
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(title, style: Txt.rowTitle(color: c.ink)),
+                    ),
+                    if (meta != null)
+                      Text(meta!, style: Txt.meta(color: c.mute)),
+                    if (onOpen != null)
+                      Icon(Icons.chevron_right, color: c.mute),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _StatGrid extends StatelessWidget {
+  const _StatGrid({required this.stats});
+  final List<Widget> stats;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var r = 0; r < stats.length; r += 2) ...[
+        if (r > 0) const Divider(),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: stats[r]),
+              const SizedBox(width: 16),
+              Expanded(child: stats[r + 1]),
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Still vs restless across the night: a #111 track with marks where the ring saw movement.
 class _Timeline extends StatelessWidget {
   const _Timeline({required this.night});
   final Night night;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final s = night.sleep;
     final span = (s.end - s.start).clamp(1, 1 << 31);
-    return SizedBox(
-      height: 22,
-      child: LayoutBuilder(
-        builder: (context, c) => Stack(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: cs.primaryContainer,
-                borderRadius: BorderRadius.circular(6),
-              ),
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 24,
+        child: LayoutBuilder(
+          builder: (context, c) => ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(
+              children: [
+                Container(color: Brand.black.withValues(alpha: 0.16)),
+                for (final r in s.records)
+                  if (r.motion > 5 || r.steps > 0)
+                    Positioned(
+                      left: (r.timestamp - s.start) / span * c.maxWidth,
+                      top: 0,
+                      bottom: 0,
+                      width: (6 * 60 / span * c.maxWidth).clamp(3, c.maxWidth),
+                      child: Container(color: Brand.black),
+                    ),
+              ],
             ),
-            for (final r in s.records)
-              if (r.motion > 5 || r.steps > 0)
-                Positioned(
-                  left: (r.timestamp - s.start) / span * c.maxWidth,
-                  top: 0,
-                  bottom: 0,
-                  width: (6 * 60 / span * c.maxWidth).clamp(2, c.maxWidth),
-                  child: Container(color: cs.tertiary),
-                ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _History extends StatelessWidget {
-  const _History({required this.nights, required this.onPick});
-  final List<Night> nights;
-  final void Function(int) onPick;
+class _NoNights extends StatelessWidget {
+  const _NoNights();
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final c = Theme.of(context).colorScheme.primary;
-    final shown = nights.length > 14
-        ? nights.sublist(nights.length - 14)
-        : nights;
-    final offset = nights.length - shown.length;
-    return SizedBox(
-      height: 150,
-      child: BarChart(
-        BarChartData(
-          gridData: const FlGridData(show: false),
-          borderData: FlBorderData(show: false),
-          barTouchData: BarTouchData(
-            touchCallback: (e, r) {
-              if (e is FlTapUpEvent && r?.spot != null) {
-                onPick(offset + r!.spot!.touchedBarGroupIndex);
-              }
-            },
-          ),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(),
-            rightTitles: const AxisTitles(),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 28,
-                getTitlesWidget: (v, m) =>
-                    Text('${v.toInt()}h', style: t.labelSmall),
-              ),
-            ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                getTitlesWidget: (v, m) => Text(
-                  weekdays[shown[v.toInt()].day.weekday - 1].substring(0, 1),
-                  style: t.labelSmall,
+    final c = context.brand;
+    const steps = [
+      'Charge the ring before bed.',
+      'Wear it snugly on your finger.',
+      'Keep the ring near your phone when you want to sync.',
+      'Open the app in the morning to sync your night.',
+    ];
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+        children: [
+          Readable(
+            max: 560,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const ScreenTitle('Sleep'),
+                Text('No nights yet', style: Txt.display(32, color: c.ink)),
+                const SizedBox(height: 6),
+                const HandUnderline(),
+                const SizedBox(height: 16),
+                Text(
+                  'Loophole estimates sleep from a night of readings. To get your first:',
+                  style: Txt.body(color: c.ink),
                 ),
-              ),
+                const SizedBox(height: 20),
+                for (final (i, t) in steps.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 18),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 36,
+                          child: Text(
+                            '${i + 1}',
+                            style: Txt.display(28, color: c.ink),
+                          ),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(t, style: Txt.body(color: c.ink)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
-          barGroups: [
-            for (var j = 0; j < shown.length; j++)
-              BarChartGroupData(
-                x: j,
-                barRods: [
-                  BarChartRodData(
-                    toY: shown[j].sleep.duration.inMinutes / 60,
-                    color: c,
-                    width: 12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ],
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
 }
+
+void _showNights(
+  BuildContext context,
+  List<Night> ns,
+  ValueChanged<int> onPick,
+) => showBrandSheet<void>(
+  context,
+  title: 'All nights',
+  tall: true,
+  builder: (context) => RowGroup(
+    children: [
+      for (var j = ns.length - 1; j >= 0; j--)
+        BrandRow(
+          title: dayLabel(ns[j].day),
+          subtitle:
+              '${hm(ns[j].sleep.start)} to ${hm(ns[j].sleep.end)} · lowest heart rate ${ns[j].lowestHr ?? '–'} bpm',
+          trailing: Text(
+            hoursMinutes(ns[j].sleep.duration),
+            style: Txt.rowTitle(color: context.brand.ink),
+          ),
+          chevron: true,
+          onTap: () {
+            onPick(j);
+            Navigator.of(context).pop();
+          },
+        ),
+    ],
+  ),
+);
+
+void _showHow(BuildContext context) => showBrandSheet<void>(
+  context,
+  title: 'How sleep is estimated',
+  builder: (context) {
+    final c = context.brand;
+    Widget p(String t) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Text(t, style: Txt.body(color: c.ink)),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        p(
+          'Loophole looks at the night window, 18:00 the evening before to 14:00, and finds the longest stretch '
+          'where the ring had a heart rate and you barely moved. Short gaps of up to 20 minutes are allowed.',
+        ),
+        p(
+          'That stretch is the sleep estimate. Records with movement inside it are shown as restless. There are '
+          'no sleep stages.',
+        ),
+        p(
+          'It is Loophole\'s own method, not Ultrahuman\'s, and it hasn\'t been checked against a real night. '
+          '"Usual" is the median of up to 14 earlier nights, shown as a dashed line on the charts.',
+        ),
+      ],
+    );
+  },
+);

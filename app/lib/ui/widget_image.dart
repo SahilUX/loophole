@@ -1,12 +1,12 @@
 // Draws the home-screen widget straight onto a canvas and returns a PNG (Android shows it in an ImageView).
-// Same look as the app: battery ring, heart rate, recovery orb on a dark card.
-import 'dart:math' as math;
+// Redesign D14: black, with the recovery number in amber. A picture can't follow the phone's theme, so it has
+// one look. Before the first reading it says so and draws no zero.
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import 'visuals.dart';
+import 'brand.dart';
 
 Future<Uint8List> renderWidgetPng({
   required int? battery,
@@ -22,220 +22,112 @@ Future<Uint8List> renderWidgetPng({
   final rec = ui.PictureRecorder();
   final c = Canvas(rec, Rect.fromLTWH(0, 0, w, h));
   final s = h / 520; // scale
+  const grey = Color(0xFFBDBDBD);
 
-  // card
-  final card = RRect.fromRectAndRadius(
-    Rect.fromLTWH(0, 0, w, h),
-    Radius.circular(70 * s),
-  );
   c.drawRRect(
-    card,
-    Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF1E1E25), Color(0xFF0A0A0D)],
-      ).createShader(card.outerRect),
+    RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, h), Radius.circular(64 * s)),
+    Paint()..color = Brand.black,
   );
 
-  void text(
+  TextPainter paint(
     String t,
     Offset at,
-    double size,
-    Color color, {
-    FontWeight weight = FontWeight.w500,
-    bool center = false,
-    double spacing = 0,
-    String? family,
+    TextStyle style, {
+    bool right = false,
   }) {
     final tp = TextPainter(
-      text: TextSpan(
-        text: t,
-        style: TextStyle(
-          fontSize: size,
-          color: color,
-          fontWeight: weight,
-          letterSpacing: spacing,
-          fontFamily: family,
-        ),
-      ),
+      text: TextSpan(text: t, style: style),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(c, center ? at - Offset(tp.width / 2, tp.height / 2) : at);
+    tp.paint(c, right ? at - Offset(tp.width, 0) : at);
+    return tp;
   }
 
-  // header
-  text(
-    'LOOPHOLE',
-    Offset(48 * s, 36 * s),
-    26 * s,
-    Palette.mute,
-    spacing: 5 * s,
-    family: 'monospace',
+  TextStyle display(double size, Color color) =>
+      Txt.display(size * s, color: color);
+  TextStyle text(double size, Color color, [FontWeight wt = FontWeight.w600]) =>
+      Txt.text(size * s, weight: wt, color: color, height: 1.2);
+
+  // Header: the name, and a chip for the link (lime when connected, #111 text on it).
+  paint(
+    'Loophole',
+    Offset(56 * s, 44 * s),
+    text(34, Brand.white, FontWeight.w800),
   );
-  final stat = status.toUpperCase();
-  final tpStat = TextPainter(
+  final chip = TextPainter(
     text: TextSpan(
-      text: stat,
-      style: TextStyle(
-        fontSize: 24 * s,
-        letterSpacing: 3 * s,
-        fontFamily: 'monospace',
+      text: connected ? 'Connected' : 'Offline',
+      style: text(
+        26,
+        connected ? Brand.onAccent : Brand.white,
+        FontWeight.w700,
       ),
     ),
     textDirection: TextDirection.ltr,
   )..layout();
-  text(
-    stat,
-    Offset(w - 48 * s - tpStat.width, 38 * s),
-    24 * s,
-    Palette.mute,
-    spacing: 3 * s,
-    family: 'monospace',
-  );
-  c.drawCircle(
-    Offset(w - 48 * s - tpStat.width - 20 * s, 52 * s),
-    8 * s,
-    Paint()..color = connected ? Palette.good : Palette.mute,
-  );
-
-  final cy = 270 * s, r = 105 * s;
-  final cols = [w * 0.19, w * 0.5, w * 0.81];
-
-  // battery ring
-  final bc = battery == null
-      ? Palette.mute
-      : battery <= 15
-      ? Palette.low
-      : battery <= 35
-      ? Palette.fair
-      : Palette.battery;
-  final ring = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 18 * s
-    ..strokeCap = StrokeCap.round;
-  final rect = Rect.fromCircle(center: Offset(cols[0], cy), radius: r);
-  c.drawArc(rect, 0, math.pi * 2, false, ring..color = Colors.white10);
-  if ((battery ?? 0) > 0) {
-    c.drawArc(
-      rect,
-      -math.pi / 2,
-      math.pi * 2 * battery! / 100,
-      false,
-      ring..color = bc,
-    );
-  }
-  text(
-    charging ? '⚡' : '',
-    Offset(cols[0], cy - 42 * s),
-    34 * s,
-    bc,
-    center: true,
-  );
-  text(
-    battery == null ? '–' : '$battery%',
-    Offset(cols[0], cy + 6 * s),
-    58 * s,
-    Colors.white,
-    weight: FontWeight.w700,
-    center: true,
-  );
-
-  // heart rate
-  final heart = Icons.favorite;
-  final hp = TextPainter(
-    text: TextSpan(
-      text: String.fromCharCode(heart.codePoint),
-      style: TextStyle(
-        fontSize: 64 * s,
-        fontFamily: heart.fontFamily,
-        package: heart.fontPackage,
-        color: Palette.heart,
-      ),
+  final chipRect = RRect.fromRectAndRadius(
+    Rect.fromLTWH(
+      w - 56 * s - chip.width - 40 * s,
+      40 * s,
+      chip.width + 40 * s,
+      52 * s,
     ),
-    textDirection: TextDirection.ltr,
-  )..layout();
-  hp.paint(c, Offset(cols[1] - hp.width / 2, cy - 110 * s));
-  text(
-    hr == null ? '–' : '$hr',
-    Offset(cols[1], cy + 18 * s),
-    92 * s,
-    Colors.white,
-    weight: FontWeight.w700,
-    center: true,
+    Radius.circular(26 * s),
   );
-  text(
-    'BPM',
-    Offset(cols[1], cy + 82 * s),
-    24 * s,
-    Palette.mute,
-    center: true,
-    spacing: 4 * s,
-    family: 'monospace',
+  c.drawRRect(
+    chipRect,
+    Paint()..color = connected ? Brand.lime : const Color(0xFF2C2C2C),
   );
+  chip.paint(c, Offset(chipRect.left + 20 * s, chipRect.top + 10 * s));
 
-  // recovery orb
-  final oc = ScoreOrb.colorFor(recovery);
-  c.drawCircle(
-    Offset(cols[2], cy),
-    r * 1.05,
-    Paint()
-      ..shader =
-          RadialGradient(
-            colors: [
-              oc.withValues(alpha: 0.6),
-              oc.withValues(alpha: 0.15),
-              Colors.transparent,
-            ],
-            stops: const [0, 0.6, 1],
-            center: const Alignment(-0.3, -0.35),
-          ).createShader(
-            Rect.fromCircle(center: Offset(cols[2], cy), radius: r * 1.05),
-          ),
-  );
-  final orc = Rect.fromCircle(center: Offset(cols[2], cy), radius: r * 0.92);
-  final arc = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 9 * s
-    ..strokeCap = StrokeCap.round;
-  c.drawArc(
-    orc,
-    math.pi * 0.75,
-    math.pi * 1.5,
-    false,
-    arc..color = Colors.white12,
-  );
-  if (recovery != null) {
-    c.drawArc(
-      orc,
-      math.pi * 0.75,
-      math.pi * 1.5 * recovery / 100,
-      false,
-      arc..color = oc,
+  final empty = battery == null && hr == null && recovery == null;
+  if (empty) {
+    paint('No data yet', Offset(56 * s, 170 * s), display(110, Brand.amber));
+    paint(
+      'Open Loophole to sync your ring.',
+      Offset(56 * s, 300 * s),
+      text(32, Brand.white),
     );
+  } else {
+    final cols = [56 * s, w * 0.38, w * 0.69];
+    final cells = [
+      (
+        recovery == null ? '–' : '$recovery',
+        '',
+        'Recovery',
+        'experimental',
+        Brand.amber,
+      ),
+      (
+        hr == null ? '–' : '$hr',
+        'bpm',
+        'Heart rate',
+        'last reading',
+        Brand.white,
+      ),
+      (
+        battery == null ? '–' : '$battery',
+        battery == null ? '' : '%',
+        charging ? 'Charging' : 'Battery',
+        batteryLeft,
+        Brand.white,
+      ),
+    ];
+    for (final (i, (value, unit, label, note, color)) in cells.indexed) {
+      final x = cols[i];
+      final v = paint(value, Offset(x, 150 * s), display(150, color));
+      if (unit.isNotEmpty) {
+        paint(
+          unit,
+          Offset(x + v.width + 8 * s, 238 * s),
+          text(32, color, FontWeight.w700),
+        );
+      }
+      paint(label, Offset(x, 312 * s), text(32, Brand.white, FontWeight.w800));
+      paint(note, Offset(x, 354 * s), text(26, grey));
+    }
   }
-  text(
-    recovery == null ? '–' : '$recovery',
-    Offset(cols[2], cy),
-    72 * s,
-    Colors.white,
-    weight: FontWeight.w700,
-    center: true,
-  );
-
-  // captions
-  final capY = h - 72 * s;
-  for (final (i, t) in [batteryLeft, 'Heart rate', 'Recovery (exp.)'].indexed) {
-    text(
-      t.toUpperCase(),
-      Offset(cols[i], capY),
-      22 * s,
-      Colors.white70,
-      center: true,
-      spacing: 3 * s,
-      family: 'monospace',
-    );
-  }
+  paint(status, Offset(56 * s, h - 76 * s), text(24, grey, FontWeight.w500));
 
   final img = await rec.endRecording().toImage(w.round(), h.round());
   final png = await img.toByteData(format: ui.ImageByteFormat.png);

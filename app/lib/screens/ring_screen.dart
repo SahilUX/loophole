@@ -7,21 +7,24 @@ import 'package:share_plus/share_plus.dart';
 
 import '../ring/protocol.dart';
 import '../ring/ring_controller.dart';
+import '../ui/appearance.dart';
 import '../ui/battery_sheet.dart';
-import '../ui/visuals.dart';
-import '../ui/widgets.dart';
+import '../ui/brand.dart';
+import '../ui/charts.dart';
+import '../ui/components.dart';
+import 'about_sheet.dart';
+import 'today_screen.dart' show LinkChip;
 
+/// The Ring tab is Loophole's one settings page: the ring, its modes, sharing, appearance and About.
 class RingScreen extends StatelessWidget {
-  const RingScreen({super.key, required this.ring});
+  const RingScreen({super.key, required this.ring, required this.appearance});
   final RingController ring;
+  final Appearance appearance;
 
   static const _modes = {
-    BatteryMode.turbo: ('Turbo', 'Chill and Critical both off.'),
-    BatteryMode.chill: ('Chill', 'Chill on, Critical off.'),
-    BatteryMode.critical: (
-      'Critical battery',
-      'Critical on. The ring may refuse live heart rate.',
-    ),
+    BatteryMode.turbo: 'Chill and Critical both off.',
+    BatteryMode.chill: 'Chill on, Critical off.',
+    BatteryMode.critical: 'Critical on. The ring may refuse live heart rate.',
   };
 
   Future<void> _export(BuildContext context) async {
@@ -58,18 +61,22 @@ class RingScreen extends StatelessWidget {
   }
 
   Future<void> _forget(BuildContext context) async {
+    final c = context.brand;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: const Text('Forget this ring?'),
-        content: const Text('Readings already stored in the app are kept.'),
+        content: const Text(
+          'Loophole stops connecting to it. Readings already stored in the app are kept.',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(c, false),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: c.danger),
+            onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Forget'),
           ),
         ],
@@ -81,217 +88,193 @@ class RingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: ring,
+      listenable: Listenable.merge([ring, appearance]),
       builder: (context, _) {
+        final c = context.brand;
         final s = ring.state;
-        final connected = ring.client != null;
-        return SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Palette.mute, width: 7),
+        final connected = ring.connected;
+        final id = ring.identity;
+        final details = [
+          if (id?.finishCode != null) 'Finish ${id!.finishCode}',
+          if (id?.size != null) 'Size ${id!.size}',
+          if (ring.firmware != null) 'Firmware ${ring.firmware}',
+        ];
+        final current =
+            appearance.value ?? MediaQuery.platformBrightnessOf(context);
+
+        final top = [
+          Semantics(
+            button: true,
+            label: 'Ring battery details',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => showBatterySheet(context, ring),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    BatteryRing(
+                      pct: s?.batteryPct,
+                      charging: s?.charging ?? false,
+                      size: 132,
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Your ring',
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Caps(
-                          ring.identity?.finishCode == null
-                              ? 'No details yet'
-                              : [
-                                  if (ring.identity!.finishCode != null)
-                                    'Finish ${ring.identity!.finishCode}',
-                                  if (ring.identity!.size != null)
-                                    'Size ${ring.identity!.size}',
-                                ].join(' · '),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Center(
-                child: GestureDetector(
-                  onTap: () => showBatterySheet(context, ring),
-                  child: BatteryRing(
-                    pct: s?.batteryPct,
-                    charging: s?.charging ?? false,
-                    size: 170,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _Chip(
-                    icon: Icons.circle,
-                    color: connected ? Palette.good : Palette.mute,
-                    text: connected ? 'Connected' : 'Not connected',
-                  ),
-                  const SizedBox(width: 8),
-                  if (ring.firmware != null)
-                    _Chip(
-                      icon: Icons.memory,
-                      color: Palette.mute,
-                      text: 'FW ${ring.firmware}',
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Center(
-                child: Caps(
-                  s == null
-                      ? 'Waiting for the ring'
-                      : '${ring.batteryEstimate.label} · tap the ring for details',
-                  color: Colors.white70,
-                ),
-              ),
-              const SectionTitle('Battery mode'),
-              Row(
-                children: [
-                  for (final m in BatteryMode.values) ...[
-                    if (m != BatteryMode.values.first)
-                      const SizedBox(width: 10),
+                    const SizedBox(width: 24),
                     Expanded(
-                      child: _ModeCard(
-                        mode: m,
-                        selected: ring.mode == m,
-                        onTap: connected ? () => ring.setMode(m) : null,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s == null
+                                ? 'Waiting for the ring'
+                                : ring.batteryEstimate.label,
+                            style: Txt.display(30, color: c.ink),
+                          ),
+                          const SizedBox(height: 10),
+                          LinkChip(link: ring.link),
+                          const SizedBox(height: 10),
+                          Text(
+                            details.isEmpty
+                                ? 'No details yet'
+                                : details.join(' · '),
+                            style: Txt.meta(color: c.mute),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (ring.mode != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    _modes[ring.mode]!.$2,
-                    style: const TextStyle(color: Palette.mute, fontSize: 13),
-                  ),
                 ),
-              const SectionTitle('Sensors & sharing'),
-              _ToggleCard(
-                icon: Icons.water_drop,
-                color: Palette.oxygen,
+              ),
+            ),
+          ),
+          const SectionHeading('Battery mode'),
+          Segmented<BatteryMode>(
+            values: BatteryMode.values,
+            labels: const ['Turbo', 'Chill', 'Critical'],
+            selected: ring.mode,
+            expand: true,
+            onChanged: connected ? ring.setMode : null,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            ring.mode == null
+                ? 'Shown once the ring reports its mode.'
+                : _modes[ring.mode]!,
+            style: Txt.meta(color: c.mute),
+          ),
+          const SectionHeading('Sensors and sharing'),
+          RowGroup(
+            children: [
+              BrandRow(
                 title: 'Blood oxygen (SpO2)',
                 subtitle: 'Sends the command Gadgetbridge uses for SpO2 sensing. Untested here.',
-                value: ring.spo2On ?? false,
-                onChanged: connected && ring.spo2On != null
-                    ? ring.setSpo2
-                    : null,
+                trailing: Switch(
+                  value: ring.spo2On ?? false,
+                  onChanged: connected && ring.spo2On != null
+                      ? ring.setSpo2
+                      : null,
+                ),
               ),
-              const SizedBox(height: 12),
               // Apple Health needs an entitlement this project doesn't have yet.
               if (Platform.isAndroid)
-                _ToggleCard(
-                  icon: Icons.favorite,
-                  color: Palette.heart,
+                BrandRow(
                   title: 'Health Connect',
                   subtitle: ring.healthStatus ?? 'Writes heart rate, HRV, SpO2, steps and sleep, for other apps to use. Untested.',
-                  value: ring.healthOn,
-                  onChanged: ring.setHealth,
+                  trailing: Switch(
+                    value: ring.healthOn,
+                    onChanged: ring.setHealth,
+                  ),
                 ),
-              if (Platform.isAndroid) ...[
-                const SizedBox(height: 12),
-                _ToggleCard(
-                  icon: Icons.nights_stay_outlined,
-                  color: Palette.sleep,
+              if (Platform.isAndroid)
+                BrandRow(
                   title: 'Run in the background',
                   subtitle: ring.backgroundAllowed == true
                       ? 'Allowed by Android. Syncing overnight is untested.'
                       : 'Ask Android to let Loophole run with the screen off. Untested overnight.',
-                  value: ring.backgroundAllowed ?? false,
-                  onChanged: ring.backgroundAllowed == true
-                      ? null
-                      : (_) => ring.allowBackground(),
+                  trailing: Switch(
+                    value: ring.backgroundAllowed ?? false,
+                    onChanged: ring.backgroundAllowed == true
+                        ? null
+                        : (_) => ring.allowBackground(),
+                  ),
                 ),
-              ],
-              const SectionTitle('More'),
-              Card(
+            ],
+          ),
+        ];
+
+        final bottom = [
+          SectionHeading(
+            'Appearance',
+            trailing: Segmented<Brightness>(
+              values: const [Brightness.light, Brightness.dark],
+              labels: const ['Light', 'Dark'],
+              selected: current,
+              onChanged: appearance.set,
+            ),
+          ),
+          const SizedBox(height: 8),
+          RowGroup(
+            children: [
+              BrandRow(
+                leading: Icons.history,
+                title: 'Ring activity',
+                subtitle: 'What the ring logged: restarts, charging, modes',
+                chevron: true,
+                enabled: connected,
+                onTap: () => showActivitySheet(context, ring),
+              ),
+              BrandRow(
+                leading: Icons.ios_share,
+                title: 'Export my data',
+                subtitle: ring.records.isEmpty
+                    ? 'No readings yet'
+                    : '${ring.records.length} readings as a CSV file',
+                enabled: ring.records.isNotEmpty,
+                onTap: () => _export(context),
+              ),
+              if (Platform.isAndroid)
+                BrandRow(
+                  leading: Icons.widgets_outlined,
+                  title: 'Add the home screen widget',
+                  onTap: () async {
+                    await ring.updateWidget(force: true);
+                    await HomeWidget.requestPinWidget(
+                      androidName: 'RingWidgetProvider',
+                    );
+                  },
+                ),
+              BrandRow(
+                leading: Icons.info_outline,
+                title: 'About Loophole',
+                subtitle: 'Version, privacy, feedback, licences',
+                chevron: true,
+                onTap: () => showAboutSheet(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          Text(
+            'Loophole talks to your ring directly over Bluetooth. No account and no server. Your readings stay in '
+            'this app\'s storage unless you export them or turn on sharing above.',
+            style: Txt.meta(color: c.mute),
+          ),
+          const SizedBox(height: 40),
+          DangerButton('Forget this ring', onPressed: () => _forget(context)),
+        ];
+
+        return SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+            children: [
+              Readable(
+                max: 1040,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Action(
-                      Icons.history,
-                      Palette.sleep,
-                      'Ring activity log',
-                      connected
-                          ? () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => _EventsScreen(ring: ring),
-                              ),
-                            )
-                          : null,
-                    ),
-                    _Action(
-                      Icons.ios_share,
-                      Palette.steps,
-                      'Export my data (${ring.records.length} readings)',
-                      ring.records.isEmpty ? null : () => _export(context),
-                    ),
-                    if (Platform.isAndroid)
-                      _Action(
-                        Icons.widgets_outlined,
-                        Palette.temp,
-                        'Add widget to home screen',
-                        () async {
-                          await ring.updateWidget(force: true);
-                          await HomeWidget.requestPinWidget(
-                            androidName: 'RingWidgetProvider',
-                          );
-                        },
-                      ),
-                    _Action(
-                      Icons.sync,
-                      Palette.hrv,
-                      'Sync now',
-                      connected ? ring.sync : null,
-                    ),
-                    _Action(
-                      Icons.description_outlined,
-                      Palette.mute,
-                      'Licences',
-                      () => showLicensePage(
-                        context: context,
-                        applicationName: 'Loophole',
-                        applicationLegalese: 'GPL-3.0-or-later. Not affiliated with or endorsed by Ultrahuman.',
-                      ),
-                    ),
-                    _Action(
-                      Icons.link_off,
-                      Palette.low,
-                      'Use a different ring',
-                      () => _forget(context),
-                    ),
+                    const ScreenTitle('Ring'),
+                    Columns(left: top, right: bottom),
                   ],
                 ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Loophole talks to your ring directly over Bluetooth. No account and no server. Your readings stay in this '
-                'app\'s storage unless you export them or turn on sharing above. Open source under GPL-3.0. Not affiliated '
-                'with or endorsed by Ultrahuman.',
-                style: TextStyle(color: Palette.mute, fontSize: 12),
               ),
             ],
           ),
@@ -301,210 +284,76 @@ class RingScreen extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.icon, required this.color, required this.text});
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-    decoration: BoxDecoration(
-      color: Palette.card,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 12, color: color),
-        const SizedBox(width: 6),
-        Caps(text, color: Colors.white, size: 10),
-      ],
-    ),
-  );
-}
-
-class _ModeCard extends StatelessWidget {
-  const _ModeCard({required this.mode, required this.selected, this.onTap});
-  final BatteryMode mode;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  static const _look = {
-    BatteryMode.turbo: (Icons.rocket_launch, Palette.temp, 'Turbo'),
-    BatteryMode.chill: (Icons.spa, Palette.hrv, 'Chill'),
-    BatteryMode.critical: (Icons.battery_alert, Palette.low, 'Critical'),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color, name) = _look[mode]!;
-    return Material(
-      color: selected ? color.withValues(alpha: 0.18) : Palette.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: selected ? color : Colors.transparent,
-          width: 1.5,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 18),
-          child: Column(
-            children: [
-              Icon(icon, color: selected ? color : Palette.mute, size: 28),
-              const SizedBox(height: 8),
-              Caps(name, color: selected ? Colors.white : Palette.mute),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ToggleCard extends StatelessWidget {
-  const _ToggleCard({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-  final IconData icon;
-  final Color color;
-  final String title, subtitle;
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-      child: Row(
-        children: [
-          IconChip(icon, color, size: 40),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(color: Palette.mute, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Switch(value: value, onChanged: onChanged, activeTrackColor: color),
-        ],
-      ),
-    ),
-  );
-}
-
-class _Action extends StatelessWidget {
-  const _Action(this.icon, this.color, this.title, this.onTap);
-  final IconData icon;
-  final Color color;
-  final String title;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    leading: IconChip(icon, color, size: 34),
-    title: Text(title),
-    trailing: const Icon(Icons.chevron_right, color: Palette.mute),
-    onTap: onTap,
-    enabled: onTap != null,
-  );
-}
-
-class _EventsScreen extends StatefulWidget {
-  const _EventsScreen({required this.ring});
-  final RingController ring;
-
-  @override
-  State<_EventsScreen> createState() => _EventsScreenState();
-}
-
-class _EventsScreenState extends State<_EventsScreen> {
-  bool _all = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.ring.loadEvents();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.ring,
+/// The ring's own activity log as a drawer: one roomy row per event, Simple or All.
+void showActivitySheet(BuildContext context, RingController ring) {
+  ring.loadEvents();
+  final all = ValueNotifier(false);
+  showBrandSheet<void>(
+    context,
+    title: 'Ring activity',
+    tall: true,
+    builder: (context) => ListenableBuilder(
+      listenable: Listenable.merge([ring, all]),
       builder: (context, _) {
-        final evs = widget.ring.events
+        final c = context.brand;
+        final evs = ring.events
             .where(
               (e) =>
                   e.code != null &&
                   e.valid &&
-                  (_all || friendlyEvent(e.code) != null),
+                  (all.value || friendlyEvent(e.code) != null),
             )
             .toList();
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Ring activity'),
-            bottom: const PreferredSize(
-              preferredSize: Size.fromHeight(24),
-              child: Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'What most of these mean hasn\'t been checked.',
-                  style: TextStyle(color: Palette.mute, fontSize: 12),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'What most of these mean hasn\'t been checked.',
+                    style: Txt.meta(color: c.mute),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                Segmented<bool>(
+                  values: const [false, true],
+                  labels: const ['Simple', 'All'],
+                  selected: all.value,
+                  onChanged: (v) => all.value = v,
+                ),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => setState(() => _all = !_all),
-                child: Text(_all ? 'Simple' : 'All'),
-              ),
-            ],
-          ),
-          body: widget.ring.events.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : ListView.separated(
-                  itemCount: evs.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, i) {
-                    final e = evs[i];
-                    final d = DateTime.fromMillisecondsSinceEpoch(
-                      e.time * 1000,
-                    );
-                    return ListTile(
-                      dense: true,
-                      title: Text(friendlyEvent(e.code) ?? eventName(e.code)),
-                      subtitle: _all && friendlyEvent(e.code) != null
-                          ? Text(eventName(e.code))
+            const SizedBox(height: 12),
+            if (ring.events.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: Center(child: CircularProgressIndicator(color: c.ink)),
+              )
+            else
+              RowGroup(
+                children: [
+                  for (final e in evs)
+                    BrandRow(
+                      title: friendlyEvent(e.code) ?? eventName(e.code),
+                      subtitle: all.value && friendlyEvent(e.code) != null
+                          ? eventName(e.code)
                           : null,
-                      trailing: Text('${d.day}/${d.month} ${hm(e.time)}'),
-                    );
-                  },
-                ),
+                      trailing: Text(
+                        _when(e.time),
+                        style: Txt.meta(color: c.mute),
+                      ),
+                    ),
+                ],
+              ),
+          ],
         );
       },
-    );
-  }
+    ),
+  ).whenComplete(all.dispose);
+}
+
+String _when(int unix) {
+  final d = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
+  return '${d.day} ${months[d.month - 1]}, ${hm(unix)}';
 }

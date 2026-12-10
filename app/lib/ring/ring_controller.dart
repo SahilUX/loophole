@@ -51,6 +51,13 @@ class RingController extends ChangeNotifier {
 
   /// Demo mode (lib/demo.dart): generated readings, no Bluetooth. Never set in a normal build.
   bool demo = false;
+  Timer? _demoTimer;
+
+  /// Demo mode filled the fields directly; tell the screens.
+  void demoReady() => notifyListeners();
+
+  /// Talking to a ring now (or pretending to, in demo mode).
+  bool get connected => client != null || (demo && link == LinkState.connected);
 
   StreamSubscription<BatteryState>? _stateSub;
   StreamSubscription<LiveHr>? _liveSub;
@@ -184,6 +191,15 @@ class RingController extends ChangeNotifier {
 
   /// Download history records newer than the last ones we have.
   Future<void> sync() async {
+    if (demo) {
+      if (syncing || !connected) return;
+      syncing = true;
+      notifyListeners();
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      syncing = false;
+      notifyListeners();
+      return;
+    }
     final c = client;
     if (c == null || syncing) return;
     syncing = true;
@@ -218,6 +234,11 @@ class RingController extends ChangeNotifier {
   }
 
   Future<void> setMode(BatteryMode m) async {
+    if (demo) {
+      mode = m;
+      notifyListeners();
+      return;
+    }
     final c = client;
     if (c == null) return;
     final ok = await c.setMode(m);
@@ -227,6 +248,19 @@ class RingController extends ChangeNotifier {
   }
 
   Future<void> startLiveHr() async {
+    if (demo) {
+      if (liveRunning || !connected) return;
+      liveRunning = true;
+      var n = 0;
+      _demoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        liveHr = LiveHr(now, 64 + (n++ % 7), 90, 48, 0, null);
+        notifyListeners();
+      });
+      _liveStop = Timer(const Duration(minutes: 2), stopLiveHr);
+      notifyListeners();
+      return;
+    }
     final c = client;
     if (c == null || liveRunning) return;
     if (!await c.startLiveHr()) {
@@ -248,6 +282,7 @@ class RingController extends ChangeNotifier {
 
   Future<void> stopLiveHr() async {
     _liveStop?.cancel();
+    if (demo) _demoTimer?.cancel();
     await _liveSub?.cancel();
     if (liveRunning) await client?.stopLiveHr();
     liveRunning = false;
@@ -255,6 +290,11 @@ class RingController extends ChangeNotifier {
   }
 
   Future<void> setSpo2(bool on) async {
+    if (demo) {
+      spo2On = on;
+      notifyListeners();
+      return;
+    }
     final c = client;
     if (c == null) return;
     if (await c.setSpo2(on)) spo2On = on;
@@ -279,6 +319,22 @@ class RingController extends ChangeNotifier {
 
   /// Breathing mode streams HR about once a second; it uses the sensors, so it always stops after [length].
   Future<void> startBreath(Duration length) async {
+    if (demo) {
+      if (breathRunning || !connected) return;
+      breathHr.clear();
+      breathRunning = true;
+      var n = 0;
+      _demoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        breath = BreathSample(now, 72 - (n ~/ 6).clamp(0, 9), 90, 50, 60, null);
+        breathHr.add((now, breath!.hr));
+        n++;
+        notifyListeners();
+      });
+      _breathStop = Timer(length, stopBreath);
+      notifyListeners();
+      return;
+    }
     final c = client;
     if (c == null || breathRunning) return;
     if (liveRunning) await stopLiveHr();
@@ -301,6 +357,7 @@ class RingController extends ChangeNotifier {
 
   Future<void> stopBreath() async {
     _breathStop?.cancel();
+    if (demo) _demoTimer?.cancel();
     await _breathSub?.cancel();
     if (breathRunning) {
       try {
@@ -317,6 +374,12 @@ class RingController extends ChangeNotifier {
   bool _breathNeedsStop = false;
 
   Future<void> setHealth(bool on) async {
+    if (demo) {
+      // Demo readings are made up: never write them anywhere.
+      healthOn = on;
+      notifyListeners();
+      return;
+    }
     if (ringName == null) return;
     final h = HealthExport(ringName!);
     if (on) {
@@ -381,7 +444,7 @@ class RingController extends ChangeNotifier {
         batteryLeft: s == null ? 'Battery' : batteryEstimate.label,
         hr: liveRunning && liveHr != null ? liveHr!.hr : lastHr,
         recovery: rec,
-        status: link == LinkState.connected ? 'Connected $hh' : 'Offline $hh',
+        status: 'Updated $hh',
         connected: link == LinkState.connected,
       );
       final dir = await getApplicationSupportDirectory();

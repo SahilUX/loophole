@@ -32,4 +32,19 @@ void main() {
     final e = estimateBattery([BatterySample(t0, 50, -15000, false)]);
     expect((e.timeLeft, e.label), (null, 'Estimating…'));
   });
+
+  test('over 48 hours the label counts days', () {
+    final e = BatteryEstimate(
+      charging: false,
+      timeLeft: const Duration(hours: 92, minutes: 10),
+    );
+    expect(e.label, '3 d 20 h left');
+    expect(
+      BatteryEstimate(
+        charging: false,
+        timeLeft: const Duration(hours: 47),
+      ).label,
+      '47 h 00 min left',
+    );
+  });
 }

@@ -115,8 +115,20 @@ void main() {
         );
       }
     }
-    // The pairing list is the one place a name is shown.
-    expect(read('lib/screens/pair_screen.dart'), contains('Text(ring.name)'));
+    // Pairing shows only the last four characters of a ring's name (redesign D6): the full Bluetooth name
+    // holds the hardware address, so no screen shows it.
+    final pair = read('lib/screens/pair_screen.dart');
+    expect(pair, contains('ringSuffix(ring.name)'));
+    expect(pair, isNot(contains('Text(ring.name)')));
+    for (final f in Directory(
+      'lib',
+    ).listSync(recursive: true).whereType<File>()) {
+      expect(
+        f.readAsStringSync(),
+        isNot(matches(RegExp(r'Text\(\w*\.?name\)'))),
+        reason: f.path,
+      );
+    }
     for (final s in ['ring_screen', 'today_screen', 'sleep_screen']) {
       expect(read('lib/screens/$s.dart'), isNot(contains('ringName')));
     }
@@ -134,12 +146,16 @@ void main() {
     for (final f in Directory(
       'lib',
     ).listSync(recursive: true).whereType<File>()) {
-      for (final m in RegExp(
-        r"'Recovery[^']*'",
-      ).allMatches(f.readAsStringSync())) {
+      final text = f.readAsStringSync();
+      for (final m in RegExp(r"'Recovery[^']*'").allMatches(text)) {
+        // Either the words say it, or the Experimental tag or note sits right after the heading.
+        final after = text.substring(
+          m.end,
+          (m.end + 300).clamp(0, text.length),
+        );
         expect(
-          m[0],
-          matches(RegExp(r'experimental|\(exp\.\)')),
+          m[0]! + after,
+          matches(RegExp(r"experimental|\(exp\.\)|BrandTag\('Experimental'\)")),
           reason: f.path,
         );
       }

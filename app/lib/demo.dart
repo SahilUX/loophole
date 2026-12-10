@@ -65,6 +65,7 @@ void seedDemo(RingController ring, {String scene = kDemoScene}) {
   };
   ring.records.addAll(demoRecords(nights: nights));
   ring.lastIndex = ring.records.isEmpty ? null : ring.records.last.index;
+  ring.demoReady();
 }
 
 /// One record every 5 minutes: [nights] nights and days before now, plus today so far.
