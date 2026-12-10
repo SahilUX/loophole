@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../ui/brand.dart';
@@ -16,9 +17,14 @@ const feedbackAddress = 'support@sahilsaleem.com'; // public-ok: the owner's pub
 /// Opens a link in the browser or the mail app. The app itself sends nothing.
 Future<void> openLink(BuildContext context, Uri uri) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  if (!ok) {
-    messenger?.showSnackBar(
+  bool ok;
+  try {
+    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } on PlatformException {
+    ok = false; // Android throws when no app handles the link (no mail app, say)
+  }
+  if (!ok && messenger != null && messenger.mounted) {
+    messenger.showSnackBar(
       SnackBar(
         content: Text(
           'Couldn\'t open ${uri.scheme == 'mailto' ? 'a mail app' : 'the browser'}.',

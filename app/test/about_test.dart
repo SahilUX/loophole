@@ -1,8 +1,33 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loophole/screens/about_sheet.dart';
 import 'package:loophole/screens/pair_screen.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+/// Opens nothing: either says no, or throws the way Android does with no app for the link.
+class _NoApp extends UrlLauncherPlatform with MockPlatformInterfaceMixin {
+  _NoApp({required this.throws});
+  final bool throws;
+  final opened = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => false;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened.add(url);
+    if (throws) throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
+    return false;
+  }
+}
 
 void main() {
   test('About shows the version in pubspec.yaml', () {
@@ -26,4 +51,30 @@ void main() {
     expect(ringSuffix('UH_0000DEMO4F2A'), 'Ring ending 4F2A');
     expect(ringSuffix('ab'), 'Ring ending ab');
   });
+
+  for (final throws in [false, true]) {
+    testWidgets('a link no app can open shows a message (throws: $throws)', (
+      t,
+    ) async {
+      final fake = _NoApp(throws: throws);
+      UrlLauncherPlatform.instance = fake;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (c) => TextButton(
+                onPressed: () =>
+                    openLink(c, Uri.parse('mailto:$feedbackAddress')),
+                child: const Text('Send feedback'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('Send feedback'));
+      await t.pump();
+      expect(fake.opened, ['mailto:$feedbackAddress']);
+      expect(find.text('Couldn\'t open a mail app.'), findsOneWidget);
+    });
+  }
 }

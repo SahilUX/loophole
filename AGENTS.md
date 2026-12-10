@@ -27,7 +27,7 @@ Python (run from the repo root; these are the commands used to check this file, 
 
 ```
 uv venv scripts/.venv && uv pip install --python scripts/.venv/bin/python -e .   # or: python3 -m venv scripts/.venv && scripts/.venv/bin/pip install -e .
-scripts/.venv/bin/python -m unittest discover -s tests        # 90 tests, about 1 second
+scripts/.venv/bin/python -m unittest discover -s tests        # 98 tests, about 1 second
 python3 scripts/check_public.py                               # no packages needed; exits 1 on a finding
 scripts/.venv/bin/python scripts/mutation_check.py python     # plants 122 bugs in a temp copy; about 4 minutes
 ```

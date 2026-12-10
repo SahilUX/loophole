@@ -51,7 +51,7 @@ class RingController extends ChangeNotifier {
 
   /// Demo mode (lib/demo.dart): generated readings, no Bluetooth. Never set in a normal build.
   bool demo = false;
-  Timer? _demoTimer;
+  Timer? _demoLive, _demoBreath; // demo mode only: generated readings
 
   /// Demo mode filled the fields directly; tell the screens.
   void demoReady() => notifyListeners();
@@ -252,7 +252,7 @@ class RingController extends ChangeNotifier {
       if (liveRunning || !connected) return;
       liveRunning = true;
       var n = 0;
-      _demoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _demoLive = Timer.periodic(const Duration(seconds: 1), (_) {
         final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         liveHr = LiveHr(now, 64 + (n++ % 7), 90, 48, 0, null);
         notifyListeners();
@@ -282,7 +282,7 @@ class RingController extends ChangeNotifier {
 
   Future<void> stopLiveHr() async {
     _liveStop?.cancel();
-    if (demo) _demoTimer?.cancel();
+    if (demo) _demoLive?.cancel();
     await _liveSub?.cancel();
     if (liveRunning) await client?.stopLiveHr();
     liveRunning = false;
@@ -321,10 +321,11 @@ class RingController extends ChangeNotifier {
   Future<void> startBreath(Duration length) async {
     if (demo) {
       if (breathRunning || !connected) return;
+      if (liveRunning) await stopLiveHr();
       breathHr.clear();
       breathRunning = true;
       var n = 0;
-      _demoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _demoBreath = Timer.periodic(const Duration(seconds: 1), (_) {
         final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         breath = BreathSample(now, 72 - (n ~/ 6).clamp(0, 9), 90, 50, 60, null);
         breathHr.add((now, breath!.hr));
@@ -357,7 +358,7 @@ class RingController extends ChangeNotifier {
 
   Future<void> stopBreath() async {
     _breathStop?.cancel();
-    if (demo) _demoTimer?.cancel();
+    if (demo) _demoBreath?.cancel();
     await _breathSub?.cancel();
     if (breathRunning) {
       try {

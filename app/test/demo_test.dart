@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loophole/analysis/daily.dart';
 import 'package:loophole/demo.dart';
+import 'package:loophole/ring/ring_controller.dart';
 
 void main() {
   test('demo mode is off unless asked for at build time', () {
@@ -22,5 +23,32 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  test('seeding the demo twice does not double the readings', () {
+    final ring = RingController();
+    seedDemo(ring, scene: 'full');
+    final n = ring.records.length, b = ring.battery.length;
+    seedDemo(ring, scene: 'full');
+    expect(ring.records.length, n);
+    expect(ring.battery.length, b);
+  });
+
+  testWidgets('demo breathing stops demo live heart rate, and stopping leaves nothing running', (
+    t,
+  ) async {
+    final ring = RingController();
+    seedDemo(ring, scene: 'full');
+    await ring.startLiveHr();
+    expect(ring.liveRunning, isTrue);
+    await ring.startBreath(const Duration(minutes: 1));
+    expect(ring.liveRunning, isFalse);
+    expect(ring.breathRunning, isTrue);
+    await t.pump(const Duration(seconds: 3));
+    await ring.stopBreath();
+    final live = ring.liveHr, breath = ring.breath;
+    await t.pump(const Duration(seconds: 5));
+    expect(ring.liveHr, same(live));
+    expect(ring.breath, same(breath));
   });
 }

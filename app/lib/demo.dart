@@ -38,6 +38,8 @@ void seedDemo(RingController ring, {String scene = kDemoScene}) {
     ..identity = RingIdentity(finishCode: 'XX', size: 10)
     ..mode = BatteryMode.chill
     ..spo2On = false;
+  ring.records.clear(); // seeding twice (forget, then pair again) must not double the readings
+  ring.battery.clear();
   if (scene != 'lost') {
     ring.state = BatteryState(
       batteryPct: 72,

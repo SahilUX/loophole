@@ -25,6 +25,7 @@ class PairScreen extends StatefulWidget {
 enum _Problem { none, denied, failed }
 
 class _PairScreenState extends State<PairScreen> {
+  bool _demoAllowed = false; // demo mode: "Allow Bluetooth" was tapped
   final Map<String, FoundRing> _found = {};
   StreamSubscription<FoundRing>? _scan;
   Timer? _patience;
@@ -50,7 +51,7 @@ class _PairScreenState extends State<PairScreen> {
       _waitedLong = false;
     });
     final denied = kDemo
-        ? kDemoScene == 'pair-denied'
+        ? kDemoScene == 'pair-denied' && !_demoAllowed
         : !await RingController.ensurePermissions();
     if (denied) {
       setState(() => _problem = _Problem.denied);
@@ -198,6 +199,12 @@ class _PairScreenState extends State<PairScreen> {
               PrimaryButton(
                 'Allow Bluetooth',
                 onPressed: () async {
+                  if (kDemo) {
+                    // Demo: pretend permission was granted; never ask the system.
+                    _demoAllowed = true;
+                    await _start();
+                    return;
+                  }
                   if (!await RingController.ensurePermissions()) {
                     await openAppSettings();
                   }
