@@ -18,7 +18,12 @@ class BatteryEstimate {
     final t = timeLeft;
     if (t == null) return charging ? 'Charging' : 'Estimating…';
     final h = t.inHours, m = t.inMinutes % 60;
-    final s = h > 0 ? '$h h ${m.toString().padLeft(2, '0')} min' : '$m min';
+    // Over 48 hours, days and hours read better than "92 h 10 min".
+    final s = h >= 48
+        ? '${t.inDays} d ${h % 24} h'
+        : h > 0
+        ? '$h h ${m.toString().padLeft(2, '0')} min'
+        : '$m min';
     return charging ? 'Full in $s' : '$s left';
   }
 }

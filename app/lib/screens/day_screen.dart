@@ -1,349 +1,211 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../analysis/sleep.dart';
 import '../ring/protocol.dart';
 import '../ring/ring_controller.dart';
+import '../ui/brand.dart';
+import '../ui/charts.dart';
+import '../ui/components.dart';
 
-/// One day's data from the ring: last night's sleep estimate and charts for HR, HRV, skin temperature and steps.
-class DayScreen extends StatefulWidget {
-  const DayScreen({super.key, required this.ring});
-  final RingController ring;
-
-  @override
-  State<DayScreen> createState() => _DayScreenState();
+/// One day from the ring, as a tall drawer: last night's sleep estimate and charts for heart rate, HRV, skin
+/// temperature and steps. The arrows by the title step through days.
+void showDaySheet(BuildContext context, RingController ring) {
+  final day = ValueNotifier(DateUtils.dateOnly(DateTime.now()));
+  showBrandSheet<void>(
+    context,
+    title: 'Day',
+    tall: true,
+    titleTrailing: ValueListenableBuilder(
+      valueListenable: day,
+      builder: (context, d, _) {
+        final today = DateUtils.dateOnly(DateTime.now());
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Day before',
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () => day.value = d.subtract(const Duration(days: 1)),
+            ),
+            IconButton(
+              tooltip: 'Day after',
+              icon: const Icon(Icons.chevron_right),
+              onPressed: d == today
+                  ? null
+                  : () => day.value = d.add(const Duration(days: 1)),
+            ),
+          ],
+        );
+      },
+    ),
+    builder: (context) => ValueListenableBuilder(
+      valueListenable: day,
+      builder: (context, d, _) => _DayBody(ring: ring, day: d),
+    ),
+  ).whenComplete(day.dispose);
 }
 
-class _DayScreenState extends State<DayScreen> {
-  DateTime _day = DateUtils.dateOnly(DateTime.now());
+class _DayBody extends StatelessWidget {
+  const _DayBody({required this.ring, required this.day});
+  final RingController ring;
+  final DateTime day;
 
   @override
   Widget build(BuildContext context) {
-    final start = _day.millisecondsSinceEpoch ~/ 1000;
-    final end =
-        _day.add(const Duration(days: 1)).millisecondsSinceEpoch ~/ 1000;
-    final recs = widget.ring.records
+    final c = context.brand;
+    final start = day.millisecondsSinceEpoch ~/ 1000;
+    final end = day.add(const Duration(days: 1)).millisecondsSinceEpoch ~/ 1000;
+    final recs = ring.records
         .where((r) => r.timestamp >= start && r.timestamp < end)
         .toList();
-    final sleep = estimateSleep(widget.ring.records, _day);
+    final sleep = estimateSleep(ring.records, day);
     final today = DateUtils.dateOnly(DateTime.now());
-    final t = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _day == today
-              ? 'Today'
-              : MaterialLocalizations.of(context).formatMediumDate(_day),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.chevron_left),
-            onPressed: () =>
-                setState(() => _day = _day.subtract(const Duration(days: 1))),
-          ),
-          IconButton(
-            icon: const Icon(Icons.chevron_right),
-            onPressed: _day == today
-                ? null
-                : () =>
-                      setState(() => _day = _day.add(const Duration(days: 1))),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _SleepCard(sleep: sleep),
-          const SizedBox(height: 12),
-          if (recs.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'No data from the ring for this day.',
-                style: t.bodyMedium,
-              ),
-            ),
-          _ChartCard(
-            title: 'Heart rate',
-            unit: 'bpm',
-            start: start,
-            points: [
-              for (final r in recs)
-                if (r.validHr != null) (r.timestamp, r.validHr!.toDouble()),
-            ],
-          ),
-          _ChartCard(
-            title: 'HRV (RMSSD)',
-            unit: 'ms',
-            start: start,
-            points: [
-              for (final r in recs)
-                if (r.validHrv != null) (r.timestamp, r.validHrv!.toDouble()),
-            ],
-          ),
-          _ChartCard(
-            title: 'Skin temperature',
-            unit: '°C',
-            start: start,
-            digits: 1,
-            points: [
-              for (final r in recs)
-                if (r.validSkinTemp != null) (r.timestamp, r.validSkinTemp!),
-            ],
-          ),
-          _StepsCard(records: recs, start: start),
-        ],
-      ),
-    );
-  }
-}
-
-String _hm(int unix) {
-  final d = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
-  return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-}
-
-class _SleepCard extends StatelessWidget {
-  const _SleepCard({required this.sleep});
-  final SleepEstimate? sleep;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final s = sleep;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.bedtime_outlined, size: 20),
-                const SizedBox(width: 8),
-                Text('Last night · estimate', style: t.titleMedium),
-                const Spacer(),
-                Text('estimate', style: t.labelSmall),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (s == null)
-              Text(
-                'No sleep found. Wear the ring overnight and sync in the morning.',
-                style: t.bodyMedium,
-              )
-            else ...[
-              Text(
-                '${s.duration.inHours} h ${s.duration.inMinutes % 60} min',
-                style: t.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              Text('${_hm(s.start)} – ${_hm(s.end)}', style: t.bodyMedium),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 20,
-                children: [
-                  if (s.lowestHr != null) Text('Lowest HR ${s.lowestHr} bpm'),
-                  if (s.avgHrv != null) Text('HRV ${s.avgHrv!.round()} ms'),
-                  if (s.avgSkinTemp != null)
-                    Text('Skin ${s.avgSkinTemp!.toStringAsFixed(1)} °C'),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ChartCard extends StatelessWidget {
-  const _ChartCard({
-    required this.title,
-    required this.unit,
-    required this.start,
-    required this.points,
-    this.digits = 0,
-  });
-  final String title, unit;
-  final int start, digits;
-  final List<(int, double)> points;
-
-  @override
-  Widget build(BuildContext context) {
-    if (points.isEmpty) return const SizedBox.shrink();
-    final t = Theme.of(context).textTheme;
-    final color = Theme.of(context).colorScheme.primary;
-    final ys = points.map((p) => p.$2);
-    final lo = ys.reduce((a, b) => a < b ? a : b),
-        hi = ys.reduce((a, b) => a > b ? a : b);
-    final avg = ys.reduce((a, b) => a + b) / points.length;
-    final pad = (hi - lo).abs() < 1 ? 1.0 : (hi - lo) * 0.15;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(title, style: t.titleMedium),
-                  const Spacer(),
-                  Text(
-                    'avg ${avg.toStringAsFixed(digits)} · ${lo.toStringAsFixed(digits)}–${hi.toStringAsFixed(digits)} $unit',
-                    style: t.bodySmall,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 140,
-                child: LineChart(
-                  LineChartData(
-                    minX: 0,
-                    maxX: 24,
-                    minY: lo - pad,
-                    maxY: hi + pad,
-                    gridData: const FlGridData(show: false),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(),
-                      rightTitles: const AxisTitles(),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 36,
-                          getTitlesWidget: (v, m) => Text(
-                            v.toStringAsFixed(digits),
-                            style: t.labelSmall,
-                          ),
-                        ),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          interval: 6,
-                          getTitlesWidget: (v, m) => Text(
-                            '${v.toInt().toString().padLeft(2, '0')}:00',
-                            style: t.labelSmall,
-                          ),
-                        ),
-                      ),
-                    ),
-                    lineTouchData: const LineTouchData(enabled: true),
-                    lineBarsData: [
-                      // one line per worn stretch: break where readings are more than 20 minutes apart
-                      for (final seg in _segments(points))
-                        LineChartBarData(
-                          spots: [
-                            for (final p in seg)
-                              FlSpot((p.$1 - start) / 3600, p.$2),
-                          ],
-                          color: color,
-                          barWidth: 2,
-                          isCurved: false,
-                          dotData: FlDotData(show: seg.length < 3),
-                          belowBarData: BarAreaData(
-                            show: true,
-                            color: color.withValues(alpha: 0.08),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StepsCard extends StatelessWidget {
-  const _StepsCard({required this.records, required this.start});
-  final List<Record> records;
-  final int start;
-
-  @override
-  Widget build(BuildContext context) {
-    final hourly = List<int>.filled(24, 0);
-    for (final r in records) {
+    String x(double v) => '${v.round().toString().padLeft(2, '0')}:00';
+    List<(double, double)> pts(num? Function(Record) f) => [
+      for (final r in recs)
+        if (f(r) != null) ((r.timestamp - start) / 3600, f(r)!.toDouble()),
+    ];
+    final hourly = List<double>.filled(24, 0);
+    for (final r in recs) {
       final h = (r.timestamp - start) ~/ 3600;
       if (h >= 0 && h < 24) hourly[h] += r.steps;
     }
-    final total = hourly.fold<int>(0, (a, b) => a + b);
-    if (total == 0) return const SizedBox.shrink();
-    final t = Theme.of(context).textTheme;
-    final color = Theme.of(context).colorScheme.tertiary;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    final total = hourly.fold<double>(0, (a, b) => a + b).round();
+
+    Widget chart(
+      String title,
+      String unit,
+      List<(double, double)> p, {
+      int digits = 0,
+    }) {
+      if (p.isEmpty) return const SizedBox.shrink();
+      final ys = p.map((e) => e.$2);
+      final lo = ys.reduce((a, b) => a < b ? a : b);
+      final hi = ys.reduce((a, b) => a > b ? a : b);
+      return Padding(
+        padding: const EdgeInsets.only(top: 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               children: [
-                Text('Steps', style: t.titleMedium),
-                const Spacer(),
-                Text('$total', style: t.bodySmall),
+                Expanded(
+                  child: Text(title, style: Txt.rowTitle(color: c.ink)),
+                ),
+                Text(
+                  'avg ${average(ys)!.toStringAsFixed(digits)} · ${lo.toStringAsFixed(digits)} to ${hi.toStringAsFixed(digits)} $unit',
+                  style: Txt.meta(color: c.mute),
+                ),
               ],
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 110,
-              child: BarChart(
-                BarChartData(
-                  gridData: const FlGridData(show: false),
-                  borderData: FlBorderData(show: false),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(),
-                    rightTitles: const AxisTitles(),
-                    leftTitles: const AxisTitles(),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        getTitlesWidget: (v, m) => v.toInt() % 6 == 0
-                            ? Text(
-                                '${v.toInt().toString().padLeft(2, '0')}:00',
-                                style: t.labelSmall,
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
-                  barGroups: [
-                    for (var h = 0; h < 24; h++)
-                      BarChartGroupData(
-                        x: h,
-                        barRods: [
-                          BarChartRodData(
-                            toY: hourly[h].toDouble(),
-                            color: color,
-                            width: 6,
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
+            TimeLineChart(
+              points: p,
+              minX: 0,
+              maxX: 24,
+              gap: 20 / 60,
+              digits: digits,
+              unit: unit,
+              xLabel: x,
             ),
           ],
         ),
-      ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          day == today ? 'Today, ${dayLabel(day)}' : dayLabel(day),
+          style: Txt.rowTitle(color: c.mute),
+        ),
+        const SizedBox(height: 20),
+        if (sleep == null)
+          Text(
+            'No sleep found for the night before. Wear the ring overnight and sync in the morning.',
+            style: Txt.body(color: c.ink),
+          )
+        else
+          _SleepSummary(sleep: sleep),
+        if (recs.isEmpty) ...[
+          const SizedBox(height: 32),
+          Text('No data yet', style: Txt.section(color: c.ink)),
+          const SizedBox(height: 6),
+          const HandUnderline(width: 90),
+          const SizedBox(height: 10),
+          Text(
+            'The ring sent nothing for this day. Readings appear after a sync while you wear it.',
+            style: Txt.body(color: c.mute),
+          ),
+        ],
+        chart('Heart rate', 'bpm', pts((r) => r.validHr)),
+        chart('HRV (RMSSD)', 'ms', pts((r) => r.validHrv)),
+        chart('Skin temperature', '°C', pts((r) => r.validSkinTemp), digits: 1),
+        if (total > 0) ...[
+          const SizedBox(height: 28),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Steps', style: Txt.rowTitle(color: c.ink)),
+              ),
+              Text('$total in all', style: Txt.meta(color: c.mute)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Bars(
+            values: hourly,
+            labels: [
+              for (var h = 0; h < 24; h++) h % 6 == 0 ? x(h.toDouble()) : '',
+            ],
+            height: 120,
+            unit: 'steps',
+          ),
+        ],
+      ],
     );
   }
 }
 
-List<List<(int, double)>> _segments(List<(int, double)> points) {
-  final out = <List<(int, double)>>[];
-  for (final p in points) {
-    if (out.isEmpty || p.$1 - out.last.last.$1 > 20 * 60) {
-      out.add([p]);
-    } else {
-      out.last.add(p);
-    }
+class _SleepSummary extends StatelessWidget {
+  const _SleepSummary({required this.sleep});
+  final SleepEstimate sleep;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.brand;
+    final s = sleep;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Stat(
+          hoursMinutes(s.duration),
+          'Time asleep, ${hm(s.start)} to ${hm(s.end)} · estimate',
+          size: 56,
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 28,
+          runSpacing: 12,
+          children: [
+            if (s.lowestHr != null)
+              Stat('${s.lowestHr}', 'Lowest HR', unit: 'bpm', size: 26),
+            if (s.avgHrv != null)
+              Stat('${s.avgHrv!.round()}', 'HRV', unit: 'ms', size: 26),
+            if (s.avgSkinTemp != null)
+              Stat(
+                s.avgSkinTemp!.toStringAsFixed(1),
+                'Skin temperature',
+                unit: '°C',
+                size: 26,
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Divider(color: c.line),
+      ],
+    );
   }
-  return out;
 }

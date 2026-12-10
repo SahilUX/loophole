@@ -1,9 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 
+import '../demo.dart';
 import '../ring/ring_client.dart';
 import '../ring/ring_controller.dart';
+import '../ui/brand.dart';
+import '../ui/components.dart';
+
+/// "Ring ending 4F2A": the last four characters only, so the full Bluetooth name (which holds the hardware
+/// address) is never on screen.
+String ringSuffix(String name) =>
+    'Ring ending ${name.length <= 4 ? name : name.substring(name.length - 4)}';
 
 class PairScreen extends StatefulWidget {
   const PairScreen({super.key, required this.ring});
@@ -13,10 +22,17 @@ class PairScreen extends StatefulWidget {
   State<PairScreen> createState() => _PairScreenState();
 }
 
+enum _Problem { none, denied, failed }
+
 class _PairScreenState extends State<PairScreen> {
+  bool _demoAllowed = false; // demo mode: "Allow Bluetooth" was tapped
   final Map<String, FoundRing> _found = {};
   StreamSubscription<FoundRing>? _scan;
+  Timer? _patience;
+  _Problem _problem = _Problem.none;
   String? _error;
+  String? _picked;
+  bool _waitedLong = false, _connecting = false;
 
   @override
   void initState() {
@@ -26,136 +42,271 @@ class _PairScreenState extends State<PairScreen> {
 
   Future<void> _start() async {
     await _scan?.cancel();
+    _patience?.cancel();
     setState(() {
       _found.clear();
+      _picked = null;
       _error = null;
+      _problem = _Problem.none;
+      _waitedLong = false;
     });
-    if (!await RingController.ensurePermissions()) {
-      setState(
-        () => _error = 'Bluetooth permission is needed to find your ring.',
-      );
+    final denied = kDemo
+        ? kDemoScene == 'pair-denied' && !_demoAllowed
+        : !await RingController.ensurePermissions();
+    if (denied) {
+      setState(() => _problem = _Problem.denied);
       return;
     }
-    _scan = scanRings().listen(
-      (r) => setState(() => _found[r.id] = r),
-      onError: (Object e) =>
-          setState(() => _error = 'Scan failed (${errorKind(e)}).'),
+    // After about 20 seconds with no ring, the tips become a short list.
+    _patience = Timer(const Duration(seconds: 20), () {
+      if (mounted) setState(() => _waitedLong = true);
+    });
+    final stream = kDemo && kDemoScene == 'pair-none'
+        ? const Stream<FoundRing>.empty()
+        : kDemo
+        ? Stream.periodic(
+            const Duration(milliseconds: 700),
+            (i) => FoundRing(
+              'demo$i',
+              demoRingNames[i % demoRingNames.length],
+              i.isEven ? -58 : -77,
+            ),
+          ).take(2)
+        : scanRings();
+    _scan = stream.listen(
+      (r) => setState(() {
+        _found[r.id] = r;
+        if (_found.length == 1) _picked ??= r.id;
+      }),
+      onError: (Object e) => setState(() {
+        _problem = _Problem.failed;
+        _error = 'Scan failed (${errorKind(e)}).';
+      }),
     );
+  }
+
+  Future<void> _use() async {
+    final r = _found[_picked];
+    if (r == null) return;
+    setState(() => _connecting = true);
+    await _scan?.cancel();
+    if (kDemo) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      seedDemo(widget.ring, scene: 'full');
+      return;
+    }
+    await widget.ring.choose(r);
   }
 
   @override
   void dispose() {
     _scan?.cancel();
+    _patience?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final c = context.brand;
     final rings = _found.values.toList()
       ..sort((a, b) => b.rssi.compareTo(a.rssi));
+    final denied = _problem == _Problem.denied;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        bottom: false,
+        child: Readable(
+          max: 560,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(gutter, 24, gutter, 24),
             children: [
-              const SizedBox(height: 32),
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.primary,
-                    width: 7,
-                  ),
+              const RingGlyph(size: 56),
+              const SizedBox(height: 20),
+              Semantics(
+                header: true,
+                child: Text(
+                  denied ? 'Allow Bluetooth' : 'Find your ring',
+                  style: Txt.title(color: c.ink),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 10),
               Text(
-                'Loophole',
-                style: t.displaySmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Your ring, your data. No account and no server: Loophole talks to your ring over Bluetooth and stores '
-                'readings in this app.',
-                style: t.bodyLarge,
+                denied
+                    ? 'Bluetooth permission is needed to find your ring. Loophole uses it only to talk to the ring.'
+                    : 'Your ring, your data. No account and no server: Loophole talks to your ring over Bluetooth and '
+                          'keeps readings in this app.',
+                style: Txt.body(color: c.ink),
               ),
               const SizedBox(height: 28),
-              Text('Find your ring', style: t.titleLarge),
-              const SizedBox(height: 6),
-              Text(
-                'Keep it close to your phone. Close the Ultrahuman app first: a ring connected to another app may not '
-                'show up. If it still doesn\'t, try putting it on the charger.',
-                style: t.bodyMedium,
-              ),
-              const SizedBox(height: 24),
-              if (_error != null)
+              if (_problem == _Problem.failed && _error != null) ...[
+                AlertBlock(_error!),
+                const SizedBox(height: 20),
+              ],
+              if (!denied && rings.isNotEmpty) ...[
                 Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  rings.length == 1 ? 'Ring nearby' : 'Rings nearby',
+                  style: Txt.section(color: c.ink),
                 ),
-              Expanded(
-                child: rings.isEmpty
-                    ? const Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircularProgressIndicator(),
-                            SizedBox(height: 16),
-                            Text('Looking for rings nearby…'),
-                          ],
-                        ),
-                      )
-                    : ListView.separated(
-                        itemCount: rings.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, i) => _RingTile(
-                          ring: rings[i],
-                          onUse: () => widget.ring.choose(rings[i]),
-                        ),
+                const SizedBox(height: 4),
+                RowGroup(
+                  children: [
+                    for (final r in rings)
+                      _RingRow(
+                        ring: r,
+                        picked: r.id == _picked,
+                        onTap: _connecting
+                            ? null
+                            : () => setState(() => _picked = r.id),
                       ),
-              ),
-              Center(
-                child: TextButton.icon(
-                  onPressed: _start,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Scan again'),
+                  ],
                 ),
-              ),
+                const SizedBox(height: 28),
+              ],
+              if (!denied && rings.isEmpty && !_waitedLong)
+                Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: c.ink,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Text(
+                      'Looking for rings nearby…',
+                      style: Txt.rowTitle(color: c.ink),
+                    ),
+                  ],
+                ),
+              if (!denied && rings.isEmpty && _waitedLong) ...[
+                Text('No ring found yet', style: Txt.section(color: c.ink)),
+                const SizedBox(height: 6),
+                const HandUnderline(),
+              ],
+              if (!denied) ...[
+                const SizedBox(height: 20),
+                _Tips(numbered: _waitedLong && rings.isEmpty),
+              ],
             ],
           ),
+        ),
+      ),
+      bottomNavigationBar: Readable(
+        max: 560,
+        child: PinnedBar(
+          children: [
+            if (denied)
+              PrimaryButton(
+                'Allow Bluetooth',
+                onPressed: () async {
+                  if (kDemo) {
+                    // Demo: pretend permission was granted; never ask the system.
+                    _demoAllowed = true;
+                    await _start();
+                    return;
+                  }
+                  if (!await RingController.ensurePermissions()) {
+                    await openAppSettings();
+                  }
+                  await _start();
+                },
+              )
+            else
+              PrimaryButton(
+                'Use this ring',
+                busy: _connecting,
+                onPressed: _picked == null ? null : _use,
+              ),
+            const SizedBox(height: 4),
+            QuietButton(
+              'Scan again',
+              icon: Icons.refresh,
+              onPressed: _connecting ? null : _start,
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _RingTile extends StatelessWidget {
-  const _RingTile({required this.ring, required this.onUse});
+class _RingRow extends StatelessWidget {
+  const _RingRow({required this.ring, required this.picked, this.onTap});
   final FoundRing ring;
-  final VoidCallback onUse;
+  final bool picked;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.brand;
     final signal = ring.rssi > -65
-        ? 'Strong'
+        ? 'Strong signal'
         : ring.rssi > -80
-        ? 'Good'
-        : 'Weak';
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.radio_button_unchecked, size: 32),
-        title: Text(ring.name),
-        subtitle: Text('$signal signal'),
-        trailing: FilledButton(
-          onPressed: onUse,
-          child: const Text('Use this ring'),
+        ? 'Good signal'
+        : 'Weak signal';
+    return Semantics(
+      selected: picked,
+      inMutuallyExclusiveGroup: true,
+      child: BrandRow(
+        title: ringSuffix(ring.name),
+        subtitle: signal,
+        onTap: onTap,
+        trailing: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: picked ? Brand.amber : Colors.transparent,
+            border: Border.all(color: picked ? Brand.amber : c.mute, width: 2),
+          ),
+          child: picked
+              ? const Icon(Icons.check, size: 18, color: Brand.onAccent)
+              : null,
         ),
       ),
+    );
+  }
+}
+
+class _Tips extends StatelessWidget {
+  const _Tips({required this.numbered});
+  final bool numbered;
+
+  static const _tips = [
+    'Keep the ring close to your phone.',
+    'Close the Ultrahuman app first: a ring connected to another app may not show up.',
+    'If it still doesn\'t show, put the ring on its charger.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.brand;
+    if (!numbered) {
+      return Text(
+        'Not showing up? ${_tips.join(' ')}',
+        style: Txt.meta(color: c.mute),
+      );
+    }
+    return Column(
+      children: [
+        for (final (i, t) in _tips.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 32,
+                  child: Text('${i + 1}', style: Txt.display(24, color: c.ink)),
+                ),
+                Expanded(
+                  child: Text(t, style: Txt.body(color: c.ink)),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

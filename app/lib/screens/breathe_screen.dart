@@ -4,18 +4,45 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../ring/ring_controller.dart';
-import '../ui/widgets.dart';
+import '../ui/brand.dart';
+import '../ui/components.dart';
 
 /// Paced breathing (5.5 breaths/min: 5.5 s in, 5.5 s out) while the ring streams heart rate in breathing mode.
-class BreatheScreen extends StatefulWidget {
-  const BreatheScreen({super.key, required this.ring});
+/// A tall drawer with Start or End session pinned at the bottom.
+void showBreatheSheet(BuildContext context, RingController ring) {
+  final key = GlobalKey<_BreatheState>();
+  showBrandSheet<void>(
+    context,
+    title: 'Breathe',
+    tall: true,
+    builder: (context) => _Breathe(key: key, ring: ring),
+    pinned: (context) => ListenableBuilder(
+      listenable: ring,
+      builder: (context, _) => ring.breathRunning
+          ? PrimaryButton(
+              'End session',
+              icon: Icons.stop,
+              onPressed: () => key.currentState?.finish(),
+            )
+          : PrimaryButton(
+              'Start',
+              onPressed: ring.connected
+                  ? () => key.currentState?.start()
+                  : null,
+            ),
+    ),
+  );
+}
+
+class _Breathe extends StatefulWidget {
+  const _Breathe({super.key, required this.ring});
   final RingController ring;
 
   @override
-  State<BreatheScreen> createState() => _BreatheScreenState();
+  State<_Breathe> createState() => _BreatheState();
 }
 
-class _BreatheScreenState extends State<BreatheScreen>
+class _BreatheState extends State<_Breathe>
     with SingleTickerProviderStateMixin {
   static const _cycle = Duration(milliseconds: 11000);
   late final AnimationController _anim = AnimationController(
@@ -34,33 +61,35 @@ class _BreatheScreenState extends State<BreatheScreen>
     super.dispose();
   }
 
-  Future<void> _start() async {
+  Future<void> start() async {
     await widget.ring.startBreath(_length);
-    if (!widget.ring.breathRunning) return;
+    if (!widget.ring.breathRunning || !mounted) return;
     _started = DateTime.now();
     _anim.repeat();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!widget.ring.breathRunning) _finish();
-      setState(() {});
+      if (!widget.ring.breathRunning) finish();
+      if (mounted) setState(() {});
     });
+    setState(() {});
   }
 
-  void _finish() {
+  void finish() {
     _tick?.cancel();
     _anim.stop();
     widget.ring.stopBreath();
-    setState(() => _started = null);
+    if (mounted) setState(() => _started = null);
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
+    final c = context.brand;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return ListenableBuilder(
       listenable: widget.ring,
       builder: (context, _) {
-        final running = widget.ring.breathRunning && _started != null;
-        final hrs = widget.ring.breathHr;
+        final ring = widget.ring;
+        final running = ring.breathRunning && _started != null;
+        final hrs = ring.breathHr;
         final left = running
             ? _length - DateTime.now().difference(_started!)
             : _length;
@@ -75,117 +104,91 @@ class _BreatheScreenState extends State<BreatheScreen>
                       .map((e) => e.$2)
                       .reduce((a, b) => a + b) /
                   10;
-        return Scaffold(
-          appBar: AppBar(title: const Text('Breathe')),
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Center(
-                      child: AnimatedBuilder(
-                        animation: _anim,
-                        builder: (context, _) {
-                          final v = running
-                              ? math.sin(
-                                          _anim.value * 2 * math.pi -
-                                              math.pi / 2,
-                                        ) *
-                                        0.5 +
-                                    0.5
-                              : 0.3;
-                          final inhale = _anim.value < 0.5;
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 120 + 140 * v,
-                                height: 120 + 140 * v,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: cs.primary.withValues(
-                                    alpha: 0.18 + 0.25 * v,
-                                  ),
-                                  border: Border.all(
-                                    color: cs.primary,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    widget.ring.breath != null && running
-                                        ? '${widget.ring.breath!.hr}'
-                                        : '',
-                                    style: t.displayMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 24),
-                              Text(
-                                running
-                                    ? (inhale ? 'Breathe in' : 'Breathe out')
-                                    : 'Ready when you are',
-                                style: t.headlineSmall,
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  if (running)
-                    Text(
-                      '${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')} left'
-                      '${first != null && lastAvg != null ? ' · HR ${first.round()} → ${lastAvg.round()} bpm' : ''}',
-                      style: t.bodyLarge,
-                    )
-                  else ...[
-                    if (hrs.length >= 20 && first != null && lastAvg != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+        return Column(
+          children: [
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 300,
+              child: Center(
+                child: AnimatedBuilder(
+                  animation: _anim,
+                  builder: (context, _) {
+                    // Under Reduce Motion the circle stays still and only the words change.
+                    final v = running && !reduce
+                        ? math.sin(_anim.value * 2 * math.pi - math.pi / 2) *
+                                  0.5 +
+                              0.5
+                        : 0.45;
+                    final inhale = _anim.value < 0.5;
+                    final d = 140 + 140 * v;
+                    return Semantics(
+                      liveRegion: true,
+                      label: running
+                          ? (inhale ? 'Breathe in' : 'Breathe out')
+                          : 'Ready',
+                      child: Container(
+                        width: d,
+                        height: d,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Brand.amber,
+                        ),
+                        alignment: Alignment.center,
                         child: Text(
-                          'Last session: heart rate ${first.round()} → ${lastAvg.round()} bpm',
-                          style: t.bodyLarge,
+                          ring.breath != null && running
+                              ? '${ring.breath!.hr}'
+                              : '',
+                          style: Txt.display(56, color: Brand.onAccent),
                         ),
                       ),
-                    SegmentedButton<int>(
-                      segments: const [
-                        ButtonSegment(value: 1, label: Text('1 min')),
-                        ButtonSegment(value: 3, label: Text('3 min')),
-                        ButtonSegment(value: 5, label: Text('5 min')),
-                      ],
-                      selected: {_length.inMinutes},
-                      onSelectionChanged: (s) =>
-                          setState(() => _length = Duration(minutes: s.first)),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: running
-                        ? OutlinedButton(
-                            onPressed: _finish,
-                            child: const Text('End session'),
-                          )
-                        : FilledButton(
-                            onPressed: widget.ring.client == null
-                                ? null
-                                : _start,
-                            child: const Text('Start'),
-                          ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Keep the ring on and your hand still. ${hm(DateTime.now().millisecondsSinceEpoch ~/ 1000)}',
-                    style: t.labelSmall,
-                  ),
-                ],
+                    );
+                  },
+                ),
               ),
             ),
-          ),
+            const SizedBox(height: 8),
+            Text(
+              running
+                  ? (_anim.value < 0.5 ? 'Breathe in' : 'Breathe out')
+                  : 'Ready when you are',
+              style: Txt.display(34, color: c.ink),
+            ),
+            const SizedBox(height: 8),
+            if (running)
+              Text(
+                '${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')} left'
+                '${first != null && lastAvg != null ? ' · heart rate ${first.round()} → ${lastAvg.round()} bpm' : ''}',
+                style: Txt.body(color: c.mute),
+              )
+            else ...[
+              Text(
+                'Keep the ring on and your hand still.',
+                style: Txt.body(color: c.mute),
+              ),
+              const SizedBox(height: 24),
+              Segmented<int>(
+                values: const [1, 3, 5],
+                labels: const ['1 min', '3 min', '5 min'],
+                selected: _length.inMinutes,
+                onChanged: (m) =>
+                    setState(() => _length = Duration(minutes: m)),
+              ),
+              if (hrs.length >= 20 && first != null && lastAvg != null) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Last session: heart rate ${first.round()} → ${lastAvg.round()} bpm',
+                  style: Txt.meta(color: c.mute),
+                ),
+              ],
+              if (!ring.connected) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Connect your ring to start.',
+                  style: Txt.meta(color: c.mute),
+                ),
+              ],
+            ],
+          ],
         );
       },
     );

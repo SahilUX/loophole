@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.13.7
@@ -31,9 +31,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
   shared_preferences: ^2.5.6
   flutter_reactive_ble: ^5.6.0
   permission_handler: ^13.0.2
@@ -42,10 +39,16 @@ dependencies:
   share_plus: ^13.3.1
   health: ^13.3.2
   home_widget: ^0.10.0
+  # Opens the website, GitHub, the privacy page and a feedback mail in the browser or mail app (About).
+  # The app itself still makes no network call.
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Tests only: a fake link opener, to check About handles a link no app can open.
+  plugin_platform_interface: ^2.1.8
+  url_launcher_platform_interface: ^2.3.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -66,6 +69,13 @@ flutter:
   uses-material-design: true
   assets:
     - assets/licenses/
+    - assets/icon/
+  # Archivo (SIL OFL 1.1), bundled: a release build has no internet permission. One variable file with
+  # weight and width axes; the app sets them with FontVariation.
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:
