@@ -77,7 +77,7 @@ The iOS app still links HealthKit through the `health` package without Apple Hea
 
 For iOS, copy `ios/Flutter/Signing.example.xcconfig` to `ios/Flutter/Signing.local.xcconfig` and put in your Apple team ID. The copy is gitignored. `flutter build ios --no-codesign` builds without it.
 
-The icon's source is `icon/loophole.svg`. After changing it, run `swift scripts/make_icons.swift` from the repository root and redo the Android vectors in `android/app/src/main/res/drawable`.
+The icon's source is `docs/app-icon/icon.svg` (repository root). `docs/app-icon/render.py` makes the iOS icon (light, dark and tinted), the Android adaptive, themed and legacy icons, and masked previews from it; the file says how to run it.
 
 - Today: experimental recovery score from personal baselines, live heart rate, battery, steps, worn time, and guided breathing
 - Sleep: overnight estimate with a still/restless timeline, heart rate and HRV charts, and night history
