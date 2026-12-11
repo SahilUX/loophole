@@ -277,7 +277,7 @@ Each is labelled on the screen it affects. My recommendation is first, and what 
 10. **Hand-drawn marks (D10).** No handwritten type anywhere. A few hand-drawn strokes (an underline on empty states, the colour line and a pink ring in About). Otherwise none at all.
 11. **About (D11).** The standard About as a drawer, opened from an "About Loophole" row on the Ring tab, with Licences moving into it. Otherwise add a Settings tab or a gear and put About there, which is more change for no extra content.
 12. **Type (D12).** Sentence-case Archivo in place of the monospace capitals. Otherwise keep capitals as a label style.
-13. **Android icon (D13).** The approved icon as is on iPhone. On Android, adaptive layers with the "S." moved inside the safe area, and a one-colour themed icon without it. Otherwise ship the tile as is and let Android crop the "S." off. The artwork is approved. Only this placement is open.
+13. **Android icon (D13).** The approved icon as is on iPhone. On Android, adaptive layers with the "S." moved inside the safe area, and a one-colour themed icon without it. Otherwise ship the tile as is and let Android crop the "S." off. The artwork is approved. Only this placement is open. Superseded on 2026-12-11 by the family rule (sahilsaleem.com design.md 1f.16): the "S." never moves on its own, so Android scales the whole artwork into the safe zone and the themed icon keeps the "S.". See `docs/app-icon/`.
 14. **Android widget (D14).** Black with an amber number. Otherwise amber with black text.
 15. **Battery time (D15).** Over 48 hours say "3 d 20 h left". Otherwise "92 h 10 min left", as now.
 16. **iPad (D16).** Two columns and centred sheets. Otherwise leave the phone layout stretched.
