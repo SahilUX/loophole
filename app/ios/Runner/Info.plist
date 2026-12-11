@@ -4,6 +4,12 @@
 <dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Loophole talks to your ring over Bluetooth to read your data. It sends nothing to a server.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Loophole does not read your Apple Health data. It only writes your ring's readings, and only if you allow it. Loophole is not a medical device and is independent of Ultrahuman.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Loophole can save heart rate, heart rate variability, blood oxygen (SpO2), steps and sleep from your ring to Apple Health, so your other apps can use them. It never reads your Apple Health data. Loophole is not a medical device and is independent of Ultrahuman.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

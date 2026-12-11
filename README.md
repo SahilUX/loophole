@@ -29,7 +29,7 @@ The tests and the decoders share my understanding of what each byte means. If I 
 **Sleep tracking is built and has unit tests, but it is not validated on a real night.** The battery on the ring I was using didn't last long enough to get through one. Anything that depends on a night of sleep is unvalidated too: overnight charts, baselines, the recovery score and sleep trends.
 
 **Untested or unproven:**
-- iOS on a real device. The project builds; I have no record of running it. Apple Health isn't offered, because it needs an entitlement that isn't there yet
+- iOS on a real device. The project builds; I have no record of running it. Apple Health isn't offered in the app yet. The iOS project now has the HealthKit entitlement and usage strings (for App Store upload), but the Apple Health switch stays off until it has been tried on a device
 - Health Connect export
 - Sending the clock, interval, sensor mode, battery mode, SpO2 and raw PPG commands from my own code. I have logs of the official app sending most of them, or used them while building and kept no record
 - SpO2 readings. None of my records holds one
@@ -48,7 +48,7 @@ Nothing automated covers Bluetooth or the screens.
 Loophole has no server and no code that sends data to one. A release build of the Android app doesn't ask for internet or location permission. A debug build, which is what `flutter run` makes, has internet permission because Flutter's tools need it.
 
 - Readings are stored in the app. On Android, Loophole asks the system to leave everything it stores out of cloud backups, transfers to another phone, and (from Android 16 QPR2) transfers to an iPhone. On an iPhone, it marks the readings folder as left out of backups. The app's settings, which include the ring's Bluetooth name, can still be in an iPhone backup. I haven't tested any backup or transfer, and some phone makers may not follow the Android setting.
-- Readings leave the app when you export the CSV or turn on Health Connect. What happens to them after that, including any sync, is up to the app that gets them. Loophole writes heart rate, HRV, SpO2, steps and sleep to Health Connect and asks for write access only. Exporting leaves a copy of the CSV in the app's temporary folder until the next export replaces it or the system clears it.
+- Readings leave the app when you export the CSV or turn on Health Connect. What happens to them after that, including any sync, is up to the app that gets them. Loophole writes heart rate, HRV, SpO2, steps and sleep to Health Connect and asks for write access only. The iOS app carries the HealthKit entitlement and Apple Health usage strings because the `health` package links HealthKit, but it doesn't write to Apple Health yet, and when it does it will ask for write access only and read nothing. Exporting leaves a copy of the CSV in the app's temporary folder until the next export replaces it or the system clears it.
 - A ring's Bluetooth name holds its hardware address (on my ring the two match). The app's pairing screen shows only its last four characters ("Ring ending 4F2A"), and `loophole-ring scan` prints it. Elsewhere the app says "your ring" and shows errors by type, and the dashboard numbers the rings. The name is stored in the app's settings and file names, and the app's system logs may hold what Bluetooth libraries write there.
 - The About sheet has links to the privacy policy, the source code, the author's website and a feedback email address. Tapping one hands it to your browser or mail app (through the `url_launcher` plugin); Loophole itself makes no network request, and nothing is opened unless you tap.
 
@@ -73,7 +73,7 @@ flutter run                  # debug build on a connected phone
 flutter build apk --release  # release build, signed with the local debug key
 ```
 
-The iOS app still links HealthKit through the `health` package without Apple Health usage strings, so an App Store upload would likely be rejected until that is sorted out.
+The iOS app links HealthKit through the `health` package, so `ios/Runner/Info.plist` has the Apple Health usage strings and `ios/Runner/Runner.entitlements` has the HealthKit entitlement. The bundle ID needs HealthKit enabled in your Apple developer account to sign it. `ITSAppUsesNonExemptEncryption` is false, because the app only talks to the ring over Bluetooth and makes no network calls.
 
 For iOS, copy `ios/Flutter/Signing.example.xcconfig` to `ios/Flutter/Signing.local.xcconfig` and put in your Apple team ID. The copy is gitignored. `flutter build ios --no-codesign` builds without it.
 

@@ -162,9 +162,27 @@ void main() {
     }
   });
 
-  test('Apple Health is not offered without its entitlement', () {
-    expect(File('ios/Runner/Runner.entitlements').existsSync(), isFalse);
-    expect(read('ios/Runner/Info.plist'), isNot(contains('NSHealth')));
+  test('iOS has the HealthKit entitlement and strings, and no team ID', () {
+    final ent = read('ios/Runner/Runner.entitlements');
+    expect(ent, contains('<key>com.apple.developer.healthkit</key>'));
+    expect(ent, isNot(contains('healthkit.access')));
+    final plist = read('ios/Runner/Info.plist');
+    expect(plist, contains('NSHealthShareUsageDescription'));
+    expect(plist, contains('NSHealthUpdateUsageDescription'));
+    expect(plist, isNot(contains('\u2014')));
+    expect(
+      RegExp(r'ITSAppUsesNonExemptEncryption</key>\s*<false/>').hasMatch(plist),
+      isTrue,
+    );
+    final proj = read('ios/Runner.xcodeproj/project.pbxproj');
+    expect(
+      'CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;'.allMatches(proj),
+      hasLength(3),
+    );
+    expect(proj, isNot(contains('DEVELOPMENT_TEAM = ')));
+  });
+
+  test('Apple Health is not offered in the app yet', () {
     expect(
       read('lib/screens/ring_screen.dart'),
       isNot(contains("'Apple Health'")),
