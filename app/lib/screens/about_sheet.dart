@@ -9,7 +9,7 @@ import '../ui/page.dart';
 
 /// Kept in step with `version:` in pubspec.yaml (test/about_test.dart checks it).
 const appVersion = '1.1.0';
-const appBuild = '2';
+const appBuild = '3';
 
 const websiteUrl = 'https://sahilsaleem.com';
 const privacyUrl = 'https://sahilsaleem.com/apps/loophole/privacy';
