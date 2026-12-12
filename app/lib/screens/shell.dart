@@ -38,6 +38,13 @@ class _ShellState extends State<Shell> {
     (_) => GlobalKey<NavigatorState>(),
   );
   final _heroes = List.generate(_dests.length, (_) => HeroController());
+  late final _watch = _StackWatch(() {
+    // Called mid-push or mid-pop, so rebuild after the frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  });
+  late final _watches = List.generate(_dests.length, (_) => _watch.copy());
 
   void _go(int i) {
     if (i == _tab) {
@@ -62,7 +69,7 @@ class _ShellState extends State<Shell> {
     enabled: i == _tab,
     child: Navigator(
       key: _keys[i],
-      observers: [_heroes[i]],
+      observers: [_heroes[i], _watches[i]],
       onGenerateRoute: (s) => ios
           ? CupertinoPageRoute<void>(
               settings: s,
@@ -85,8 +92,13 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final ios = useCupertino(context);
     final c = context.brand;
-    final body = NavigatorPopHandler(
-      onPopWithResult: (_) => _keys[_tab].currentState?.maybePop(),
+    // System back (Android) closes the open tab's top page first, and leaves the app only from its first page.
+    final deeper = _keys[_tab].currentState?.canPop() ?? false;
+    final body = PopScope<Object?>(
+      canPop: !deeper,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _keys[_tab].currentState?.maybePop();
+      },
       child: IndexedStack(
         index: _tab,
         children: [for (var i = 0; i < _dests.length; i++) _stack(i, ios)],
@@ -154,4 +166,27 @@ class _ShellState extends State<Shell> {
       ),
     );
   }
+}
+
+/// Tells the shell when a tab's stack changes, so system back knows whether that tab has a page to close.
+class _StackWatch extends NavigatorObserver {
+  _StackWatch(this.changed);
+  final VoidCallback changed;
+
+  _StackWatch copy() => _StackWatch(changed);
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      changed();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => changed();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      changed();
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      changed();
 }

@@ -102,7 +102,10 @@ class TodayScreen extends StatelessWidget {
         return BrandPage(
           title: 'Today',
           maxWidth: 1040,
-          onRefresh: ring.connected ? ring.sync : null,
+          // Always set, so the scroll view isn't rebuilt (and scrolled to the top) when the link changes.
+          onRefresh: () async {
+            if (ring.connected) await ring.sync();
+          },
           action: BarAction(
             icon: Icons.sync,
             label: ring.syncing ? 'Syncing' : 'Sync now',

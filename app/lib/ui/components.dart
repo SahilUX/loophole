@@ -1036,7 +1036,9 @@ class _LoadingRowsState extends State<LoadingRows>
             if (widget.label != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(widget.label!, style: Txt.meta(color: c.mute)),
+                child: ExcludeSemantics(
+                  child: Text(widget.label!, style: Txt.meta(color: c.mute)),
+                ),
               ),
             ExcludeSemantics(
               child: FadeTransition(

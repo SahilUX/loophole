@@ -117,9 +117,8 @@ class _IosBack extends StatelessWidget {
     final previous = route is CupertinoRouteTransitionMixin
         ? route.previousTitle
         : null;
-    final style = CupertinoTheme.of(
-      context,
-    ).textTheme.navActionTextStyle.copyWith(color: tint);
+    final style = CupertinoTheme.of(context).textTheme.navActionTextStyle
+        .copyWith(color: tint);
     return Semantics(
       button: true,
       label: 'Back',
@@ -181,6 +180,7 @@ class BarAction extends StatelessWidget {
         : Icon(icon, color: tint);
     return Semantics(
       button: true,
+      enabled: !busy && onPressed != null,
       label: label,
       excludeSemantics: true,
       child: IconButton(

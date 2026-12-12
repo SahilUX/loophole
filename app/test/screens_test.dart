@@ -75,7 +75,10 @@ void main() {
     for (final size in const [Size(393, 852), Size(320, 640), Size(951, 669)]) {
       testWidgets(
         'every tab, page and sheet builds: ${b.name}, $size',
-        variant: TargetPlatformVariant(const {TargetPlatform.android, TargetPlatform.iOS}),
+        variant: TargetPlatformVariant(const {
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
         (t) async {
           await _pump(t, scene: 'full', b: b, size: size);
           expect(find.textContaining('Recovery'), findsWidgets);
@@ -126,7 +129,10 @@ void main() {
     for (final scene in ['empty', 'learning', 'lost', 'pair']) {
       testWidgets(
         '$scene builds: ${b.name}',
-        variant: TargetPlatformVariant(const {TargetPlatform.android, TargetPlatform.iOS}),
+        variant: TargetPlatformVariant(const {
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
         (t) async {
           await _pump(t, scene: scene, b: b);
           if (scene == 'pair') {
@@ -154,4 +160,35 @@ void main() {
       );
     }
   }
+
+  testWidgets('system back closes the open tab\'s page, not another tab\'s', (
+    t,
+  ) async {
+    await _pump(t, scene: 'full', b: Brightness.light);
+    // Open Day on Today, then go to Sleep, where nothing is open.
+    await t.tap(find.text('Heart rate').first);
+    await _settle(t);
+    expect(find.byTooltip('Day before'), findsOneWidget);
+    await t.tap(find.text('Sleep').last);
+    await _settle(t);
+    // Back on Sleep's first page leaves the app: the shell lets the pop through.
+    final scope = t.widget<PopScope<Object?>>(
+      find.byType(PopScope<Object?>).first,
+    );
+    expect(scope.canPop, isTrue);
+    // Back on Today closes Day and stays in the app.
+    await t.tap(find.text('Today').last);
+    await _settle(t);
+    expect(
+      t.widget<PopScope<Object?>>(find.byType(PopScope<Object?>).first).canPop,
+      isFalse,
+    );
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(find.byTooltip('Day before'), findsNothing);
+    expect(
+      t.widget<PopScope<Object?>>(find.byType(PopScope<Object?>).first).canPop,
+      isTrue,
+    );
+  });
 }
