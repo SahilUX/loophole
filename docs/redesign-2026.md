@@ -216,6 +216,7 @@ Since 12 December 2026 the app follows section 1f of sahilsaleem.com's `design.m
 6. "Forget this ring" uses an unlink icon, not a trash can, because readings are kept.
 7. The baseline segments under the recovery block use amber, not ink.
 8. Android's large app bar keeps Material's 16 dp title inset, not the 20 used by the content.
+9. In landscape, and on the open iPhone Duo, the iOS bar shows the small title only. That is how iOS treats large titles in landscape, and Flutter's bar follows it.
 
 ## Screens
 

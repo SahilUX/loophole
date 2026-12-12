@@ -38,10 +38,17 @@ class BrandPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.brand;
     final ios = useCupertino(context);
-    final bottom = pinned == null ? MediaQuery.paddingOf(context).bottom : 0.0;
+    final safe = MediaQuery.paddingOf(context);
+    final bottom = pinned == null ? safe.bottom : 0.0;
+    // Side insets keep content clear of the iPhone Duo's vertical system bar and landscape notches.
     final content = SliverToBoxAdapter(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 32 + bottom),
+        padding: EdgeInsets.fromLTRB(
+          gutter + safe.left,
+          8,
+          gutter + safe.right,
+          32 + bottom,
+        ),
         child: Readable(
           max: maxWidth,
           child: Column(
@@ -97,9 +104,13 @@ class BrandPage extends StatelessWidget {
       body: scroll,
       bottomNavigationBar: pinned == null
           ? null
-          : Readable(
-              max: maxWidth,
-              child: PinnedBar(detail: pinnedDetail, children: pinned!),
+          : SafeArea(
+              top: false,
+              bottom: false,
+              child: Readable(
+                max: maxWidth,
+                child: PinnedBar(detail: pinnedDetail, children: pinned!),
+              ),
             ),
     );
   }
