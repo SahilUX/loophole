@@ -1,0 +1,154 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+
+import 'brand.dart';
+import 'components.dart';
+
+/// True where the app wears iOS chrome (iPhone, iPad, iPhone Duo); Material everywhere else.
+bool useCupertino(BuildContext context) {
+  final p = Theme.of(context).platform;
+  return p == TargetPlatform.iOS || p == TargetPlatform.macOS;
+}
+
+/// A page with the platform's own top bar (1f.3): on iOS a large title that folds into the bar as the page
+/// scrolls, on Android the Material large app bar that does the same. One title per page, in the bar only.
+///
+/// [action] is the bar's single trailing action. [pinned] goes in a [PinnedBar] at the bottom (the page's one
+/// primary action). [onRefresh] adds the platform's pull to refresh.
+class BrandPage extends StatelessWidget {
+  const BrandPage({
+    super.key,
+    required this.title,
+    required this.children,
+    this.action,
+    this.pinned,
+    this.pinnedDetail,
+    this.onRefresh,
+    this.maxWidth = 720,
+  });
+  final String title;
+  final List<Widget> children;
+  final Widget? action;
+  final List<Widget>? pinned;
+  final String? pinnedDetail;
+  final Future<void> Function()? onRefresh;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.brand;
+    final ios = useCupertino(context);
+    final bottom = pinned == null ? MediaQuery.paddingOf(context).bottom : 0.0;
+    final content = SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 32 + bottom),
+        child: Readable(
+          max: maxWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
+    );
+    Widget scroll;
+    if (ios) {
+      scroll = CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        slivers: [
+          CupertinoSliverNavigationBar(
+            largeTitle: Text(title),
+            trailing: action,
+            backgroundColor: c.ground.withValues(alpha: 0.86),
+            border: null,
+            stretch: true,
+          ),
+          if (onRefresh != null)
+            CupertinoSliverRefreshControl(onRefresh: onRefresh),
+          content,
+        ],
+      );
+    } else {
+      scroll = CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverAppBar.large(
+            title: Text(title),
+            actions: [?action, const SizedBox(width: 8)],
+          ),
+          content,
+        ],
+      );
+      if (onRefresh != null) {
+        scroll = RefreshIndicator(
+          onRefresh: onRefresh!,
+          edgeOffset: 152, // under the expanded large app bar
+          child: scroll,
+        );
+      }
+    }
+    return Scaffold(
+      body: scroll,
+      bottomNavigationBar: pinned == null
+          ? null
+          : Readable(
+              max: maxWidth,
+              child: PinnedBar(detail: pinnedDetail, children: pinned!),
+            ),
+    );
+  }
+}
+
+/// The bar's one trailing action: an icon button with a label for screen readers.
+class BarAction extends StatelessWidget {
+  const BarAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.busy = false,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = Theme.of(context).colorScheme.primary;
+    final child = busy
+        ? SizedBox(
+            width: 22,
+            height: 22,
+            child: useCupertino(context)
+                ? CupertinoActivityIndicator(color: tint)
+                : CircularProgressIndicator(strokeWidth: 2.5, color: tint),
+          )
+        : Icon(icon, color: tint);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: IconButton(
+        onPressed: busy ? null : onPressed,
+        tooltip: label,
+        icon: child,
+        disabledColor: tint,
+      ),
+    );
+  }
+}
+
+/// Opens [builder] as a page with the platform's push transition and back button. [title] becomes the back
+/// button's label on the next page on iOS.
+Future<T?> pushPage<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+}) => Navigator.of(context).push<T>(
+  useCupertino(context)
+      ? CupertinoPageRoute<T>(title: title, builder: builder)
+      : MaterialPageRoute<T>(builder: builder),
+);

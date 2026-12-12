@@ -34,21 +34,22 @@ void main() {
     expect(ring.battery.length, b);
   });
 
-  testWidgets('demo breathing stops demo live heart rate, and stopping leaves nothing running', (
-    t,
-  ) async {
-    final ring = RingController();
-    seedDemo(ring, scene: 'full');
-    await ring.startLiveHr();
-    expect(ring.liveRunning, isTrue);
-    await ring.startBreath(const Duration(minutes: 1));
-    expect(ring.liveRunning, isFalse);
-    expect(ring.breathRunning, isTrue);
-    await t.pump(const Duration(seconds: 3));
-    await ring.stopBreath();
-    final live = ring.liveHr, breath = ring.breath;
-    await t.pump(const Duration(seconds: 5));
-    expect(ring.liveHr, same(live));
-    expect(ring.breath, same(breath));
-  });
+  testWidgets(
+    'demo breathing stops demo live heart rate, and stopping leaves nothing running',
+    (t) async {
+      final ring = RingController();
+      seedDemo(ring, scene: 'full');
+      await ring.startLiveHr();
+      expect(ring.liveRunning, isTrue);
+      await ring.startBreath(const Duration(minutes: 1));
+      expect(ring.liveRunning, isFalse);
+      expect(ring.breathRunning, isTrue);
+      await t.pump(const Duration(seconds: 3));
+      await ring.stopBreath();
+      final live = ring.liveHr, breath = ring.breath;
+      await t.pump(const Duration(seconds: 5));
+      expect(ring.liveHr, same(live));
+      expect(ring.breath, same(breath));
+    },
+  );
 }

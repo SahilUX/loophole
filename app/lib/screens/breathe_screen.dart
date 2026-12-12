@@ -6,32 +6,50 @@ import 'package:flutter/material.dart';
 import '../ring/ring_controller.dart';
 import '../ui/brand.dart';
 import '../ui/components.dart';
+import '../ui/page.dart';
 
 /// Paced breathing (5.5 breaths/min: 5.5 s in, 5.5 s out) while the ring streams heart rate in breathing mode.
-/// A tall drawer with Start or End session pinned at the bottom.
-void showBreatheSheet(BuildContext context, RingController ring) {
-  final key = GlobalKey<_BreatheState>();
-  showBrandSheet<void>(
-    context,
-    title: 'Breathe',
-    tall: true,
-    builder: (context) => _Breathe(key: key, ring: ring),
-    pinned: (context) => ListenableBuilder(
+/// Its own page, with Start or End session pinned at the bottom.
+class BreatheScreen extends StatefulWidget {
+  const BreatheScreen({super.key, required this.ring});
+  final RingController ring;
+
+  @override
+  State<BreatheScreen> createState() => _BreatheScreenState();
+}
+
+class _BreatheScreenState extends State<BreatheScreen> {
+  final _key = GlobalKey<_BreatheState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final ring = widget.ring;
+    return ListenableBuilder(
       listenable: ring,
-      builder: (context, _) => ring.breathRunning
-          ? PrimaryButton(
-              'End session',
-              icon: Icons.stop,
-              onPressed: () => key.currentState?.finish(),
-            )
-          : PrimaryButton(
-              'Start',
-              onPressed: ring.connected
-                  ? () => key.currentState?.start()
-                  : null,
-            ),
-    ),
-  );
+      builder: (context, _) => BrandPage(
+        title: 'Breathwork',
+        pinnedDetail: ring.connected || ring.breathRunning
+            ? null
+            : 'Connect your ring to start.',
+        pinned: [
+          ring.breathRunning
+              ? PrimaryButton(
+                  'End session',
+                  icon: Icons.stop,
+                  onPressed: () => _key.currentState?.finish(),
+                )
+              : PrimaryButton(
+                  'Start',
+                  icon: Icons.play_arrow,
+                  onPressed: ring.connected
+                      ? () => _key.currentState?.start()
+                      : null,
+                ),
+        ],
+        children: [_Breathe(key: _key, ring: ring)],
+      ),
+    );
+  }
 }
 
 class _Breathe extends StatefulWidget {
@@ -177,13 +195,6 @@ class _BreatheState extends State<_Breathe>
                 const SizedBox(height: 20),
                 Text(
                   'Last session: heart rate ${first.round()} → ${lastAvg.round()} bpm',
-                  style: Txt.meta(color: c.mute),
-                ),
-              ],
-              if (!ring.connected) ...[
-                const SizedBox(height: 20),
-                Text(
-                  'Connect your ring to start.',
                   style: Txt.meta(color: c.mute),
                 ),
               ],

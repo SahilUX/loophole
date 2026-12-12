@@ -1,13 +1,18 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../ring/ring_controller.dart';
 import '../ui/appearance.dart';
 import '../ui/brand.dart';
+import '../ui/page.dart';
 import 'ring_screen.dart';
 import 'sleep_screen.dart';
 import 'today_screen.dart';
 import 'trends_screen.dart';
 
+/// The four tabs in the platform's own bar (1f.1): the iOS tab bar on iPhone, iPad and iPhone Duo; the
+/// Material navigation bar on Android phones and a navigation rail on wide Android windows. Each tab keeps its
+/// own stack of pages, so the bar stays while a detail page is open.
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.ring, required this.appearance});
   final RingController ring;
@@ -28,27 +33,113 @@ const _dests = <_Dest>[
 
 class _ShellState extends State<Shell> {
   int _tab = 0;
+  final _keys = List.generate(
+    _dests.length,
+    (_) => GlobalKey<NavigatorState>(),
+  );
+  final _heroes = List.generate(_dests.length, (_) => HeroController());
 
-  void _go(int i) => setState(() => _tab = i);
+  void _go(int i) {
+    if (i == _tab) {
+      // Tapping the open tab goes back to its first page.
+      _keys[i].currentState?.popUntil((r) => r.isFirst);
+    } else {
+      setState(() => _tab = i);
+    }
+  }
+
+  Widget _root(int i) {
+    final ring = widget.ring;
+    return switch (i) {
+      0 => TodayScreen(ring: ring, openSleep: () => _go(1)),
+      1 => SleepScreen(ring: ring),
+      2 => TrendsScreen(ring: ring),
+      _ => RingScreen(ring: ring, appearance: widget.appearance),
+    };
+  }
+
+  Widget _stack(int i, bool ios) => TickerMode(
+    enabled: i == _tab,
+    child: Navigator(
+      key: _keys[i],
+      observers: [_heroes[i]],
+      onGenerateRoute: (s) => ios
+          ? CupertinoPageRoute<void>(
+              settings: s,
+              title: _dests[i].$3,
+              builder: (_) => _root(i),
+            )
+          : MaterialPageRoute<void>(settings: s, builder: (_) => _root(i)),
+    ),
+  );
+
+  @override
+  void dispose() {
+    for (final h in _heroes) {
+      h.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ring = widget.ring;
-    final pages = [
-      TodayScreen(ring: ring, openSleep: () => _go(1)),
-      SleepScreen(ring: ring),
-      TrendsScreen(ring: ring),
-      RingScreen(ring: ring, appearance: widget.appearance),
+    final ios = useCupertino(context);
+    final c = context.brand;
+    final body = NavigatorPopHandler(
+      onPopWithResult: (_) => _keys[_tab].currentState?.maybePop(),
+      child: IndexedStack(
+        index: _tab,
+        children: [for (var i = 0; i < _dests.length; i++) _stack(i, ios)],
+      ),
+    );
+    if (ios) {
+      return Scaffold(
+        extendBody: true, // pages scroll under the translucent bar
+        body: body,
+        bottomNavigationBar: CupertinoTabBar(
+          currentIndex: _tab,
+          onTap: _go,
+          activeColor: c.tint,
+          inactiveColor: c.mute,
+          backgroundColor: c.ground.withValues(alpha: 0.86),
+          border: Border(top: BorderSide(color: c.line, width: 0.5)),
+          items: [
+            for (final (icon, selected, label) in _dests)
+              BottomNavigationBarItem(
+                icon: Icon(icon),
+                activeIcon: Icon(selected),
+                label: label,
+              ),
+          ],
+        ),
+      );
+    }
+    final dests = [
+      for (final (icon, selected, label) in _dests)
+        NavigationDestination(
+          icon: Icon(icon),
+          selectedIcon: Icon(selected),
+          label: label,
+        ),
     ];
-    final body = IndexedStack(index: _tab, children: pages);
-    // Wide windows (iPad, the inner iPhone Duo display, landscape) get the tabs as a side rail.
-    final wide = MediaQuery.sizeOf(context).width >= 700;
-    if (wide) {
+    if (MediaQuery.sizeOf(context).width >= 840) {
       return Scaffold(
         body: Row(
           children: [
-            _Rail(selected: _tab, onSelect: _go),
-            VerticalDivider(width: 1, color: context.brand.line),
+            NavigationRail(
+              selectedIndex: _tab,
+              onDestinationSelected: _go,
+              labelType: NavigationRailLabelType.all,
+              groupAlignment: -0.85,
+              destinations: [
+                for (final d in dests)
+                  NavigationRailDestination(
+                    icon: d.icon,
+                    selectedIcon: d.selectedIcon,
+                    label: Text(d.label),
+                  ),
+              ],
+            ),
             Expanded(child: body),
           ],
         ),
@@ -56,130 +147,10 @@ class _ShellState extends State<Shell> {
     }
     return Scaffold(
       body: body,
-      bottomNavigationBar: _BottomBar(selected: _tab, onSelect: _go),
-    );
-  }
-}
-
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.selected, required this.onSelect});
-  final int selected;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.brand;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.ground,
-        border: Border(top: BorderSide(color: c.line)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 68,
-          child: Row(
-            children: [
-              for (var i = 0; i < _dests.length; i++)
-                Expanded(
-                  child: _Item(
-                    dest: _dests[i],
-                    on: i == selected,
-                    onTap: () => onSelect(i),
-                    index: i,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Rail extends StatelessWidget {
-  const _Rail({required this.selected, required this.onSelect});
-  final int selected;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    right: false,
-    child: SizedBox(
-      width: 96,
-      child: Column(
-        children: [
-          const SizedBox(height: 24),
-          for (var i = 0; i < _dests.length; i++)
-            SizedBox(
-              height: 76,
-              child: _Item(
-                dest: _dests[i],
-                on: i == selected,
-                onTap: () => onSelect(i),
-                index: i,
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// One tab: an amber pill behind the selected icon with #111 on it, the label under it.
-class _Item extends StatelessWidget {
-  const _Item({
-    required this.dest,
-    required this.on,
-    required this.onTap,
-    required this.index,
-  });
-  final _Dest dest;
-  final bool on;
-  final VoidCallback onTap;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.brand;
-    final (icon, selectedIcon, label) = dest;
-    return Semantics(
-      button: true,
-      selected: on,
-      label: '$label, tab ${index + 1} of ${_dests.length}',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              width: 60,
-              height: 32,
-              decoration: BoxDecoration(
-                color: on ? Brand.amber : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(
-                on ? selectedIcon : icon,
-                size: 24,
-                color: on ? Brand.onAccent : c.mute,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: Txt.text(
-                12,
-                weight: on ? FontWeight.w800 : FontWeight.w500,
-                color: on ? c.ink : c.mute,
-                height: 1.2,
-              ),
-            ),
-          ],
-        ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: _go,
+        destinations: dests,
       ),
     );
   }

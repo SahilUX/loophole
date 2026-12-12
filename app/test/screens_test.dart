@@ -37,13 +37,18 @@ Future<void> _settle(WidgetTester t) async {
   }
 }
 
-Future<void> _sheet(WidgetTester t, Finder open) async {
+/// Opens a sheet or a page from [open], then closes it again: Done for a sheet, the bar's back button for a
+/// page.
+Future<void> _visit(WidgetTester t, Finder open) async {
   await t.ensureVisible(open.first);
   await _settle(t);
   await t.tap(open.first);
   await _settle(t);
-  expect(find.text('Done'), findsOneWidget);
-  await t.tap(find.text('Done'));
+  if (find.text('Done').evaluate().isNotEmpty) {
+    await t.tap(find.text('Done'));
+  } else {
+    await t.pageBack();
+  }
   await _settle(t);
 }
 
@@ -51,69 +56,92 @@ void main() {
   setUpAll(() async {
     // Real glyph widths: the test font draws every character as a square as wide as it is tall.
     final archivo = File('assets/fonts/Archivo.ttf').readAsBytes();
-    await (FontLoader('Archivo')
-          ..addFont(archivo.then((b) => ByteData.sublistView(b))))
-        .load();
+    await (FontLoader(
+      'Archivo',
+    )..addFont(archivo.then((b) => ByteData.sublistView(b)))).load();
   });
 
   for (final b in Brightness.values) {
     for (final size in const [Size(393, 852), Size(320, 640), Size(951, 669)]) {
-      testWidgets('every tab and drawer builds: ${b.name}, $size', (t) async {
-        await _pump(t, scene: 'full', b: b, size: size);
-        expect(find.textContaining('Recovery'), findsWidgets);
-        await _sheet(t, find.bySemanticsLabel(RegExp('^HRV:')));
-        await _sheet(t, find.bySemanticsLabel('About the recovery score'));
-        await _sheet(t, find.text('Breathwork'));
-        await _sheet(t, find.bySemanticsLabel(RegExp('^Ring battery details')));
+      testWidgets(
+        'every tab, page and sheet builds: ${b.name}, $size',
+        variant: TargetPlatformVariant(const {TargetPlatform.android, TargetPlatform.iOS}),
+        (t) async {
+          await _pump(t, scene: 'full', b: b, size: size);
+          expect(find.textContaining('Recovery'), findsWidgets);
+          await _visit(t, find.bySemanticsLabel(RegExp('^HRV:')));
+          await _visit(t, find.byTooltip('About the recovery score'));
+          await _visit(t, find.text('Breathwork'));
+          await _visit(
+            t,
+            find.bySemanticsLabel(RegExp('^Ring battery details')),
+          );
 
-        await t.tap(find.text('Sleep').last);
-        await _settle(t);
-        expect(find.text('Time asleep'), findsOneWidget);
-        await _sheet(t, find.text('Heart rate overnight'));
-        await _sheet(t, find.text('All nights'));
-        await _sheet(t, find.text('How sleep is estimated'));
+          await t.tap(find.text('Sleep').last);
+          await _settle(t);
+          expect(find.text('Time asleep'), findsOneWidget);
+          await _visit(t, find.text('Heart rate overnight'));
+          await _visit(t, find.text('All nights'));
+          await _visit(t, find.text('How sleep is estimated'));
 
-        await t.tap(find.text('Trends').last);
-        await _settle(t);
-        await _sheet(t, find.text('Overnight HRV'));
-        await t.tap(find.text('30 d'));
-        await _settle(t);
+          await t.tap(find.text('Trends').last);
+          await _settle(t);
+          await _visit(t, find.text('Overnight HRV'));
+          await t.tap(find.text('30 d'));
+          await _settle(t);
 
-        await t.tap(find.text('Ring').last);
-        await _settle(t);
-        await _sheet(t, find.text('Ring activity'));
-        await _sheet(t, find.text('About Loophole'));
-        await t.ensureVisible(find.text('Forget this ring'));
-        await _settle(t);
-        await t.tap(find.text('Forget this ring'));
-        await _settle(t);
-        expect(find.text('Forget this ring?'), findsOneWidget);
-        await t.tap(find.text('Cancel'));
-        await _settle(t);
-      });
+          await t.tap(find.text('Ring').last);
+          await _settle(t);
+          await _visit(t, find.text('Ring activity'));
+          await _visit(t, find.text('About Loophole'));
+          // About, then its licences, then one licence's text: three pages deep and back.
+          await t.ensureVisible(find.text('About Loophole'));
+          await _settle(t);
+          await t.tap(find.text('About Loophole'));
+          await _settle(t);
+          await _visit(t, find.text('Open-source licences'));
+          await t.pageBack();
+          await _settle(t);
+          await t.ensureVisible(find.text('Forget this ring'));
+          await _settle(t);
+          await t.tap(find.text('Forget this ring'));
+          await _settle(t);
+          expect(find.text('Forget this ring?'), findsOneWidget);
+          await t.tap(find.text('Cancel'));
+          await _settle(t);
+        },
+      );
     }
 
     for (final scene in ['empty', 'learning', 'lost', 'pair']) {
-      testWidgets('$scene builds: ${b.name}', (t) async {
-        await _pump(t, scene: scene, b: b);
-        if (scene == 'pair') {
-          await t.pump(const Duration(seconds: 2));
-          expect(find.text('Find your ring').hitTestable(), findsOneWidget);
-          // The one CTA is pinned at the bottom of the screen.
-          final cta = t.getRect(find.text('Use this ring'));
-          expect(cta.center.dy, greaterThan(852 * 0.8));
-          // The ring glyph keeps its size inside the list.
-          final glyph = t.getSize(
-            find.descendant(of: find.byType(RingGlyph), matching: find.byType(CustomPaint)),
-          );
-          expect(glyph, const Size.square(56));
-          return;
-        }
-        for (final tab in ['Sleep', 'Trends', 'Ring']) {
-          await t.tap(find.text(tab).last);
-          await _settle(t);
-        }
-      });
+      testWidgets(
+        '$scene builds: ${b.name}',
+        variant: TargetPlatformVariant(const {TargetPlatform.android, TargetPlatform.iOS}),
+        (t) async {
+          await _pump(t, scene: scene, b: b);
+          if (scene == 'pair') {
+            await t.pump(const Duration(seconds: 2));
+            // One title: the large title, which folds into the bar on scroll.
+            expect(find.text('Find your ring'), findsWidgets);
+            // The one CTA is pinned at the bottom of the screen.
+            final cta = t.getRect(find.text('Use this ring'));
+            expect(cta.center.dy, greaterThan(852 * 0.8));
+            // The ring glyph keeps its size inside the list.
+            final glyph = t.getSize(
+              find.descendant(
+                of: find.byType(RingGlyph),
+                matching: find.byType(CustomPaint),
+              ),
+            );
+            expect(glyph, const Size.square(56));
+            return;
+          }
+          for (final tab in ['Sleep', 'Trends', 'Ring']) {
+            await t.tap(find.text(tab).last);
+            await _settle(t);
+          }
+        },
+      );
     }
   }
 }

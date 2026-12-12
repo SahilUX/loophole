@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../ui/brand.dart';
 import '../ui/charts.dart';
 import '../ui/components.dart';
+import '../ui/page.dart';
 
-/// One drawer for every chart: a bigger chart you can touch to read, the lowest, average and highest, and the
+/// One page for every chart: a bigger chart you can touch to read, the lowest, average and highest, and the
 /// values as a list when there are few enough to read (days, not minutes).
 void showChartSheet(
   BuildContext context, {
@@ -19,16 +20,15 @@ void showChartSheet(
   int digits = 0,
   String? note,
 }) {
-  showBrandSheet<void>(
+  pushPage<void>(
     context,
     title: title,
-    tall: true,
     builder: (context) {
       final c = context.brand;
       final ys = points.map((p) => p.$2).toList();
       String f(double v) => v.toStringAsFixed(digits);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return BrandPage(
+        title: title,
         children: [
           if (ys.isNotEmpty)
             Row(
@@ -80,13 +80,7 @@ void showChartSheet(
             RowGroup(
               children: [
                 for (final p in points.reversed)
-                  BrandRow(
-                    title: xLabel(p.$1),
-                    trailing: Text(
-                      '${f(p.$2)} $unit',
-                      style: Txt.rowTitle(color: c.ink),
-                    ),
-                  ),
+                  ListRow(title: xLabel(p.$1), value: '${f(p.$2)} $unit'),
               ],
             ),
           ],

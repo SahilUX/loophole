@@ -6,6 +6,7 @@ import '../ui/battery_sheet.dart';
 import '../ui/brand.dart';
 import '../ui/charts.dart';
 import '../ui/components.dart';
+import '../ui/page.dart';
 import 'breathe_screen.dart';
 import 'day_screen.dart';
 
@@ -45,7 +46,11 @@ class TodayScreen extends StatelessWidget {
         }
         final steps = hourlySteps.fold<double>(0, (a, b) => a + b).round();
         final base = last == null ? null : baselineBefore(ns, last);
-        void openDay() => showDaySheet(context, ring);
+        void openDay() => pushPage<void>(
+          context,
+          title: 'Day',
+          builder: (_) => DayScreen(ring: ring),
+        );
 
         final tiles = _Tiles(
           onTap: openDay,
@@ -94,201 +99,96 @@ class TodayScreen extends StatelessWidget {
           onInfo: () => showRecoveryInfo(context),
         );
 
-        return SafeArea(
-          bottom: false,
-          child: RefreshIndicator(
-            color: c.ink,
-            backgroundColor: c.ground,
-            onRefresh: ring.sync,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+        return BrandPage(
+          title: 'Today',
+          maxWidth: 1040,
+          onRefresh: ring.connected ? ring.sync : null,
+          action: BarAction(
+            icon: Icons.sync,
+            label: ring.syncing ? 'Syncing' : 'Sync now',
+            busy: ring.syncing,
+            onPressed: ring.connected ? ring.sync : null,
+          ),
+          children: [
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Readable(
-                  max: 1040,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ScreenTitle(
-                        _greeting(),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            LinkChip(link: ring.link),
-                            _SyncButton(ring: ring),
-                          ],
-                        ),
-                      ),
-                      if (ring.message != null) ...[
-                        AlertBlock(ring.message!),
-                        const SizedBox(height: 16),
-                      ],
-                      if (ring.syncing && ring.records.isEmpty) ...[
-                        const _FirstSync(),
-                        const SizedBox(height: 16),
-                      ],
-                      Columns(
-                        left: [
-                          hero,
-                          if (rec != null && !rec.baseline.ready)
-                            _Learning(nights: rec.baseline.nights),
-                          const SizedBox(height: 28),
-                          tiles,
-                        ],
-                        right: [
-                          const SizedBox(height: 8),
-                          _LiveAndBattery(ring: ring),
-                          const SizedBox(height: 8),
-                          const Divider(),
-                          BrandRow(
-                            leading: Icons.air,
-                            title: 'Breathwork',
-                            subtitle: 'Paced breathing with live heart rate',
-                            chevron: true,
-                            enabled: ring.connected,
-                            onTap: () => showBreatheSheet(context, ring),
-                          ),
-                          const Divider(),
-                          const SizedBox(height: 16),
-                          Text(
-                            ring.records.isEmpty
-                                ? 'No readings yet'
-                                : 'Last reading ${hm(ring.records.last.timestamp)}',
-                            textAlign: TextAlign.center,
-                            style: Txt.meta(color: c.mute),
-                          ),
-                        ],
-                      ),
-                    ],
+                LinkChip(link: ring.link),
+                Text(
+                  ring.records.isEmpty
+                      ? 'No readings yet'
+                      : 'Last reading ${hm(ring.records.last.timestamp)}',
+                  style: Txt.meta(color: c.mute),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (ring.message != null) ...[
+              ErrorBox(ring.message!),
+              const SizedBox(height: 16),
+            ],
+            if (ring.syncing && ring.records.isEmpty) ...[
+              const ProgressLine(
+                label: 'First sync. Loophole reads everything the ring still holds, which can take a few minutes.',
+              ),
+              const SizedBox(height: 20),
+            ],
+            Columns(
+              left: [
+                hero,
+                if (rec != null && !rec.baseline.ready)
+                  _Learning(nights: rec.baseline.nights),
+                const SizedBox(height: 20),
+                tiles,
+              ],
+              right: [
+                const SizedBox(height: 8),
+                _LiveAndBattery(ring: ring),
+                const SizedBox(height: 16),
+                ListRow(
+                  leading: Icons.air,
+                  title: 'Breathwork',
+                  subtitle: ring.connected
+                      ? 'Paced breathing with live heart rate'
+                      : 'Needs the ring connected',
+                  chevron: true,
+                  enabled: ring.connected,
+                  onTap: () => pushPage<void>(
+                    context,
+                    title: 'Breathwork',
+                    builder: (_) => BreatheScreen(ring: ring),
                   ),
                 ),
               ],
             ),
-          ),
+          ],
         );
       },
     );
   }
-
-  static String _greeting() {
-    final h = DateTime.now().hour;
-    return h < 5
-        ? 'Good night'
-        : h < 12
-        ? 'Good morning'
-        : h < 18
-        ? 'Good afternoon'
-        : 'Good evening';
-  }
 }
 
-/// Connected (lime), Connecting or Searching (a pulsing dot), No ring.
-class LinkChip extends StatefulWidget {
+/// The ring's link as a status chip (1f.13): Connected in the accent, Connecting or Searching neutral, No ring
+/// in danger.
+class LinkChip extends StatelessWidget {
   const LinkChip({super.key, required this.link});
   final LinkState link;
 
   @override
-  State<LinkChip> createState() => _LinkChipState();
-}
-
-class _LinkChipState extends State<LinkChip>
-    with SingleTickerProviderStateMixin {
-  late final _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final c = context.brand;
-    final waiting =
-        widget.link == LinkState.connecting ||
-        widget.link == LinkState.searching;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    if (waiting && !reduce) {
-      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
-    } else {
-      _pulse.stop();
-    }
-    final (label, fill, fg) = switch (widget.link) {
-      LinkState.connected => ('Connected', Brand.lime, Brand.onAccent),
-      LinkState.connecting => ('Connecting', c.fill, c.ink),
-      LinkState.searching => ('Searching', c.fill, c.ink),
-      LinkState.noRing => ('No ring', c.fill, c.mute),
+    final (label, kind) = switch (link) {
+      LinkState.connected => ('Connected', ChipKind.accent),
+      LinkState.connecting => ('Connecting', ChipKind.neutral),
+      LinkState.searching => ('Searching', ChipKind.neutral),
+      LinkState.noRing => ('No ring', ChipKind.danger),
     };
     return Semantics(
       label: 'Ring: $label',
+      liveRegion: true,
       excludeSemantics: true,
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (waiting)
-              FadeTransition(
-                opacity: Tween(begin: 0.25, end: 1.0).animate(_pulse),
-                child: Icon(Icons.circle, size: 8, color: fg),
-              )
-            else
-              Icon(Icons.circle, size: 8, color: fg),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: Txt.text(13, weight: FontWeight.w700, color: fg),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SyncButton extends StatefulWidget {
-  const _SyncButton({required this.ring});
-  final RingController ring;
-
-  @override
-  State<_SyncButton> createState() => _SyncButtonState();
-}
-
-class _SyncButtonState extends State<_SyncButton>
-    with SingleTickerProviderStateMixin {
-  late final _spin = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  );
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ring = widget.ring;
-    if (ring.syncing && !MediaQuery.disableAnimationsOf(context)) {
-      if (!_spin.isAnimating) _spin.repeat();
-    } else {
-      _spin.reset();
-    }
-    return IconButton(
-      tooltip: ring.syncing ? 'Syncing' : 'Sync now',
-      onPressed: ring.connected && !ring.syncing ? ring.sync : null,
-      icon: RotationTransition(
-        turns: Tween(begin: 0.0, end: -1.0).animate(_spin),
-        child: const Icon(Icons.sync),
-      ),
+      child: StatusChip(label, kind: kind),
     );
   }
 }
@@ -329,21 +229,14 @@ class _RecoveryBlock extends StatelessWidget {
                       'Recovery',
                       style: Txt.text(18, weight: FontWeight.w800, color: ink),
                     ),
-                    const BrandTag('Experimental'),
+                    const _OnAmberChip('Experimental'),
                   ],
                 ),
               ),
-              Semantics(
-                button: true,
-                label: 'About the recovery score',
-                child: InkResponse(
-                  onTap: onInfo,
-                  radius: 22,
-                  child: const Padding(
-                    padding: EdgeInsets.all(6),
-                    child: Icon(Icons.info_outline, color: ink),
-                  ),
-                ),
+              IconButton(
+                tooltip: 'About the recovery score',
+                onPressed: onInfo,
+                icon: const Icon(Icons.info_outline, color: ink),
               ),
             ],
           ),
@@ -434,7 +327,7 @@ class _Learning extends StatelessWidget {
                   child: Container(
                     height: 8,
                     decoration: BoxDecoration(
-                      color: i < nights ? c.ink : c.fill,
+                      color: i < nights ? Brand.amber : c.fill,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -445,44 +338,11 @@ class _Learning extends StatelessWidget {
           const SizedBox(height: 12),
           Text('Learning your baseline', style: Txt.rowTitle(color: c.ink)),
           const SizedBox(height: 4),
-          const HandUnderline(width: 100),
-          const SizedBox(height: 6),
           Text(
             left == 1
                 ? 'One more night to go. Until then, "vs usual" has little to go on.'
                 : '$left more nights to go. Until then, "vs usual" has little to go on.',
             style: Txt.meta(color: c.mute),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FirstSync extends StatelessWidget {
-  const _FirstSync();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.brand;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.fill,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: c.ink),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              'First sync. Loophole reads everything the ring still holds, which can take a few minutes.',
-              style: Txt.body(color: c.ink),
-            ),
           ),
         ],
       ),
@@ -510,51 +370,47 @@ class _Tiles extends StatelessWidget {
     final c = context.brand;
     Widget tile(_TileData t) {
       final (icon, label, value, unit, spark, note) = t;
-      return Semantics(
-        button: true,
+      return PressFill(
         label: '$label: ${value ?? 'no reading'} $unit, $note. Opens the day.',
-        excludeSemantics: true,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+        onTap: onTap,
+        bleed: 8,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 22, color: c.ink),
+                  const Spacer(),
+                  if (spark.length > 1 && value != null)
+                    SizedBox(width: 60, height: 22, child: Sparkline(spark)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text.rich(
+                TextSpan(
                   children: [
-                    Icon(icon, size: 22, color: c.ink),
-                    const Spacer(),
-                    if (spark.length > 1 && value != null)
-                      SizedBox(width: 60, height: 22, child: Sparkline(spark)),
+                    TextSpan(
+                      text: value ?? '–',
+                      style: Txt.big(color: c.ink),
+                    ),
+                    if (unit.isNotEmpty && value != null)
+                      TextSpan(
+                        text: ' $unit',
+                        style: Txt.text(
+                          15,
+                          weight: FontWeight.w600,
+                          color: c.ink,
+                        ),
+                      ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: value ?? '–',
-                        style: Txt.big(color: c.ink),
-                      ),
-                      if (unit.isNotEmpty && value != null)
-                        TextSpan(
-                          text: ' $unit',
-                          style: Txt.text(
-                            15,
-                            weight: FontWeight.w600,
-                            color: c.ink,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(label, style: Txt.rowTitle(color: c.ink)),
-                Text(note, style: Txt.meta(color: c.mute)),
-              ],
-            ),
+              ),
+              const SizedBox(height: 2),
+              Text(label, style: Txt.rowTitle(color: c.ink)),
+              Text(note, style: Txt.meta(color: c.mute)),
+            ],
           ),
         ),
       );
@@ -563,13 +419,13 @@ class _Tiles extends StatelessWidget {
     return Column(
       children: [
         for (var row = 0; row < tiles.length; row += 2) ...[
-          if (row > 0) const Divider(),
+          if (row > 0) const SizedBox(height: 4),
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: tile(tiles[row])),
-                VerticalDivider(width: 33, color: c.line),
+                const SizedBox(width: 24),
                 Expanded(child: tile(tiles[row + 1])),
               ],
             ),
@@ -622,7 +478,7 @@ class _LiveAndBattery extends StatelessWidget {
                   ),
                 ),
               ),
-              QuietButton(
+              TextAction(
                 ring.liveRunning ? 'Stop' : 'Measure',
                 icon: ring.liveRunning ? Icons.stop : Icons.favorite_border,
                 onPressed: !ring.connected
@@ -634,29 +490,28 @@ class _LiveAndBattery extends StatelessWidget {
         ),
         Expanded(
           flex: 4,
-          child: Semantics(
-            button: true,
-            label: 'Ring battery details',
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => showBatterySheet(context, ring),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Column(
-                  children: [
-                    BatteryRing(
-                      pct: s?.batteryPct,
-                      charging: s?.charging ?? false,
-                      size: 96,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      s == null ? 'Ring battery' : ring.batteryEstimate.label,
-                      textAlign: TextAlign.center,
-                      style: Txt.meta(color: c.mute),
-                    ),
-                  ],
-                ),
+          child: PressFill(
+            label: s == null
+                ? 'Ring battery details'
+                : 'Ring battery details: ${s.batteryPct}%, ${ring.batteryEstimate.label}',
+            bleed: 0,
+            onTap: () => showBatterySheet(context, ring),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                children: [
+                  BatteryRing(
+                    pct: s?.batteryPct,
+                    charging: s?.charging ?? false,
+                    size: 96,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    s == null ? 'Ring battery' : ring.batteryEstimate.label,
+                    textAlign: TextAlign.center,
+                    style: Txt.meta(color: c.mute),
+                  ),
+                ],
               ),
             ),
           ),
@@ -664,6 +519,27 @@ class _LiveAndBattery extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "Experimental" on the amber hero: a status chip in ink so it reads on the accent.
+class _OnAmberChip extends StatelessWidget {
+  const _OnAmberChip(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 24,
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: Brand.black,
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Text(
+      text,
+      style: Txt.label(color: Brand.amber, weight: FontWeight.w800),
+    ),
+  );
 }
 
 /// The info button on the recovery block.
@@ -679,8 +555,6 @@ void showRecoveryInfo(BuildContext context) => showBrandSheet<void>(
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const BrandTag('Experimental'),
-        const SizedBox(height: 16),
         p(
           'The score compares last night with your usual nights: the lowest heart rate, HRV, skin temperature '
           'and how long you slept. It is Loophole\'s own method, not Ultrahuman\'s.',

@@ -17,27 +17,10 @@ void showBatterySheet(BuildContext context, RingController ring) {
         final s = ring.state;
         final est = ring.batteryEstimate;
         if (s == null) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Row(
-              children: [
-                SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: c.ink,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Text('Waiting for the ring…', style: Txt.body(color: c.ink)),
-              ],
-            ),
-          );
+          return const LoadingRows(count: 3, label: 'Waiting for the ring');
         }
-        Widget row(String label, String value) => BrandRow(
-          title: label,
-          trailing: Text(value, style: Txt.rowTitle(color: c.ink)),
-        );
+        Widget row(String label, String value) =>
+            ListRow(title: label, value: value);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

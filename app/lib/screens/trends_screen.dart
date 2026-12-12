@@ -5,6 +5,7 @@ import '../ring/ring_controller.dart';
 import '../ui/brand.dart';
 import '../ui/charts.dart';
 import '../ui/components.dart';
+import '../ui/page.dart';
 import 'chart_sheet.dart';
 
 class TrendsScreen extends StatefulWidget {
@@ -23,7 +24,6 @@ class _TrendsScreenState extends State<TrendsScreen> {
     return ListenableBuilder(
       listenable: widget.ring,
       builder: (context, _) {
-        final c = context.brand;
         final recs = widget.ring.records;
         final ns = nights(recs, days: _days);
         final totals = dailyTotals(recs, days: _days);
@@ -84,112 +84,89 @@ class _TrendsScreenState extends State<TrendsScreen> {
           totals.where((t) => t.steps > 0).map((t) => t.steps.toDouble()),
         );
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
-            children: [
-              Readable(
-                max: 1040,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ScreenTitle(
-                      'Trends',
-                      trailing: Segmented<int>(
-                        values: const [7, 30],
-                        labels: const ['7 d', '30 d'],
-                        selected: _days,
-                        onChanged: (d) => setState(() => _days = d),
-                      ),
-                    ),
-                    if (ns.isEmpty) ...[
-                      Text(
-                        'No nights yet',
-                        style: Txt.display(32, color: c.ink),
-                      ),
-                      const SizedBox(height: 6),
-                      const HandUnderline(),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Nightly trends appear after a few nights wearing the ring.',
-                        style: Txt.body(color: c.ink),
-                      ),
-                    ] else ...[
-                      Stat(
-                        hoursMinutes(Duration(minutes: sleepAvg?.round() ?? 0)),
-                        'Average sleep, ${ns.length} ${ns.length == 1 ? 'night' : 'nights'} · estimate',
-                        size: 64,
-                      ),
-                      const SizedBox(height: 4),
-                      nightly(
-                        'Sleep',
-                        'h',
-                        (n) => n.sleep.duration.inMinutes / 60,
-                        digits: 1,
-                      ),
-                    ],
-                    Columns(
-                      left: [
-                        if (ns.isNotEmpty) ...[
-                          nightly(
-                            'Lowest heart rate',
-                            'bpm',
-                            (n) => n.lowestHr?.toDouble(),
-                          ),
-                          nightly('Overnight HRV', 'ms', (n) => n.hrv),
-                          nightly(
-                            'Skin temperature',
-                            '°C',
-                            (n) => n.skinTemp,
-                            digits: 1,
-                          ),
-                        ],
-                      ],
-                      right: [
-                        _Trend(
-                          title: 'Steps',
-                          meta: stepsAvg == null
-                              ? null
-                              : 'avg ${stepsAvg.round()} a day',
-                          child: Bars(
-                            values: [
-                              for (final t in totals) t.steps.toDouble(),
-                            ],
-                            labels: [
-                              for (final (i, t) in totals.indexed)
-                                _days == 7
-                                    ? weekdays[t.day.weekday - 1].substring(
-                                        0,
-                                        2,
-                                      )
-                                    : (i % 5 == 0 ? '${t.day.day}' : ''),
-                            ],
-                            selected: totals.length - 1,
-                            unit: 'steps',
-                            height: 130,
-                          ),
-                        ),
-                        _Trend(
-                          title: 'Time wearing the ring',
-                          meta: 'last 7 days',
-                          child: Column(
-                            children: [
-                              for (final d in totals.reversed.take(7))
-                                _WornRow(
-                                  label: weekdays[d.day.weekday - 1],
-                                  hours: d.worn.inMinutes / 60,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+        return BrandPage(
+          title: 'Trends',
+          maxWidth: 1040,
+          children: [
+            Segmented<int>(
+              values: const [7, 30],
+              labels: const ['7 d', '30 d'],
+              selected: _days,
+              onChanged: (d) => setState(() => _days = d),
+            ),
+            const SizedBox(height: 20),
+            if (ns.isEmpty)
+              const EmptyState(
+                icon: Icons.show_chart,
+                title: 'No nights yet',
+                message: 'Nightly trends appear after a few nights wearing the ring.',
+              )
+            else ...[
+              Stat(
+                hoursMinutes(Duration(minutes: sleepAvg?.round() ?? 0)),
+                'Average sleep, ${ns.length} ${ns.length == 1 ? 'night' : 'nights'} · estimate',
+                size: 64,
+              ),
+              const SizedBox(height: 4),
+              nightly(
+                'Sleep',
+                'h',
+                (n) => n.sleep.duration.inMinutes / 60,
+                digits: 1,
               ),
             ],
-          ),
+            Columns(
+              left: [
+                if (ns.isNotEmpty) ...[
+                  nightly(
+                    'Lowest heart rate',
+                    'bpm',
+                    (n) => n.lowestHr?.toDouble(),
+                  ),
+                  nightly('Overnight HRV', 'ms', (n) => n.hrv),
+                  nightly(
+                    'Skin temperature',
+                    '°C',
+                    (n) => n.skinTemp,
+                    digits: 1,
+                  ),
+                ],
+              ],
+              right: [
+                _Trend(
+                  title: 'Steps',
+                  meta: stepsAvg == null
+                      ? null
+                      : 'avg ${stepsAvg.round()} a day',
+                  child: Bars(
+                    values: [for (final t in totals) t.steps.toDouble()],
+                    labels: [
+                      for (final (i, t) in totals.indexed)
+                        _days == 7
+                            ? weekdays[t.day.weekday - 1].substring(0, 2)
+                            : (i % 5 == 0 ? '${t.day.day}' : ''),
+                    ],
+                    selected: totals.length - 1,
+                    unit: 'steps',
+                    height: 130,
+                  ),
+                ),
+                _Trend(
+                  title: 'Time wearing the ring',
+                  meta: 'last 7 days',
+                  child: Column(
+                    children: [
+                      for (final d in totals.reversed.take(7))
+                        _WornRow(
+                          label: weekdays[d.day.weekday - 1],
+                          hours: d.worn.inMinutes / 60,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
         );
       },
     );
@@ -218,10 +195,10 @@ class _Trend extends StatelessWidget {
         children: [
           Semantics(
             button: onOpen != null,
-            child: InkWell(
+            child: PressFill(
               onTap: onOpen,
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
                     Expanded(
@@ -230,7 +207,14 @@ class _Trend extends StatelessWidget {
                     if (meta != null)
                       Text(meta!, style: Txt.meta(color: c.mute)),
                     if (onOpen != null)
-                      Icon(Icons.chevron_right, color: c.mute),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: c.mute,
+                        ),
+                      ),
                   ],
                 ),
               ),

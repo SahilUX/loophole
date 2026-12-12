@@ -13,18 +13,22 @@ import 'ring/ring_controller.dart';
 const kDemo = bool.fromEnvironment('LOOPHOLE_DEMO');
 
 /// Which state to show: `full` (three weeks of nights), `learning` (two nights), `empty` (a new ring),
-/// `lost` (stored readings, no connection), or the pairing screen: `pair` (two made-up rings found), `pair-none`
+/// `lost` (stored readings, no connection), `syncing` (a new ring's first sync), or the pairing screen: `pair` (two made-up rings found), `pair-none`
 /// (nothing found) and `pair-denied` (Bluetooth permission refused).
 const kDemoScene = String.fromEnvironment(
   'LOOPHOLE_SCENE',
   defaultValue: 'full',
 );
 
+/// The scene in use: [kDemoScene], unless the screenshot tour (demo_tour.dart) picked another at launch.
+String demoScene = kDemoScene;
+
 /// Made-up rings for the pairing screen in demo mode.
 const demoRingNames = ['UH_0000DEMO4F2A', 'UH_0000DEMO91C7'];
 
 /// Fill [ring] with generated readings for [scene] instead of loading or connecting.
-void seedDemo(RingController ring, {String scene = kDemoScene}) {
+void seedDemo(RingController ring, {String? scene}) {
+  scene ??= demoScene;
   if (scene.startsWith('pair')) return;
   ring
     ..demo = true
@@ -62,12 +66,13 @@ void seedDemo(RingController ring, {String scene = kDemoScene}) {
     }
   }
   final nights = switch (scene) {
-    'empty' => 0,
+    'empty' || 'syncing' => 0,
     'learning' => 2,
     _ => 21,
   };
   ring.records.addAll(demoRecords(nights: nights));
   ring.lastIndex = ring.records.isEmpty ? null : ring.records.last.index;
+  ring.syncing = scene == 'syncing'; // the first sync, still running
   ring.demoReady();
 }
 

@@ -6,43 +6,46 @@ import '../ring/ring_controller.dart';
 import '../ui/brand.dart';
 import '../ui/charts.dart';
 import '../ui/components.dart';
+import '../ui/page.dart';
 
-/// One day from the ring, as a tall drawer: last night's sleep estimate and charts for heart rate, HRV, skin
-/// temperature and steps. The arrows by the title step through days.
-void showDaySheet(BuildContext context, RingController ring) {
-  final day = ValueNotifier(DateUtils.dateOnly(DateTime.now()));
-  showBrandSheet<void>(
-    context,
-    title: 'Day',
-    tall: true,
-    titleTrailing: ValueListenableBuilder(
-      valueListenable: day,
-      builder: (context, d, _) {
-        final today = DateUtils.dateOnly(DateTime.now());
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: 'Day before',
-              icon: const Icon(Icons.chevron_left),
-              onPressed: () => day.value = d.subtract(const Duration(days: 1)),
-            ),
-            IconButton(
-              tooltip: 'Day after',
-              icon: const Icon(Icons.chevron_right),
-              onPressed: d == today
-                  ? null
-                  : () => day.value = d.add(const Duration(days: 1)),
-            ),
-          ],
-        );
-      },
-    ),
-    builder: (context) => ValueListenableBuilder(
-      valueListenable: day,
-      builder: (context, d, _) => _DayBody(ring: ring, day: d),
-    ),
-  ).whenComplete(day.dispose);
+/// One day from the ring, as its own page: the night before's sleep estimate and charts for heart rate, HRV,
+/// skin temperature and steps. The arrows under the title step through days.
+class DayScreen extends StatefulWidget {
+  const DayScreen({super.key, required this.ring});
+  final RingController ring;
+
+  @override
+  State<DayScreen> createState() => _DayScreenState();
+}
+
+class _DayScreenState extends State<DayScreen> {
+  DateTime _day = DateUtils.dateOnly(DateTime.now());
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    return ListenableBuilder(
+      listenable: widget.ring,
+      builder: (context, _) => BrandPage(
+        title: 'Day',
+        children: [
+          DateStepper(
+            label: _day == today ? 'Today, ${dayLabel(_day)}' : dayLabel(_day),
+            backLabel: 'Day before',
+            nextLabel: 'Day after',
+            onBack: () =>
+                setState(() => _day = _day.subtract(const Duration(days: 1))),
+            onNext: _day == today
+                ? null
+                : () =>
+                      setState(() => _day = _day.add(const Duration(days: 1))),
+          ),
+          const SizedBox(height: 16),
+          _DayBody(ring: widget.ring, day: _day),
+        ],
+      ),
+    );
+  }
 }
 
 class _DayBody extends StatelessWidget {
@@ -59,7 +62,6 @@ class _DayBody extends StatelessWidget {
         .where((r) => r.timestamp >= start && r.timestamp < end)
         .toList();
     final sleep = estimateSleep(ring.records, day);
-    final today = DateUtils.dateOnly(DateTime.now());
     String x(double v) => '${v.round().toString().padLeft(2, '0')}:00';
     List<(double, double)> pts(num? Function(Record) f) => [
       for (final r in recs)
@@ -118,11 +120,6 @@ class _DayBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          day == today ? 'Today, ${dayLabel(day)}' : dayLabel(day),
-          style: Txt.rowTitle(color: c.mute),
-        ),
-        const SizedBox(height: 20),
         if (sleep == null)
           Text(
             'No sleep found for the night before. Wear the ring overnight and sync in the morning.',
@@ -130,17 +127,12 @@ class _DayBody extends StatelessWidget {
           )
         else
           _SleepSummary(sleep: sleep),
-        if (recs.isEmpty) ...[
-          const SizedBox(height: 32),
-          Text('No data yet', style: Txt.section(color: c.ink)),
-          const SizedBox(height: 6),
-          const HandUnderline(width: 90),
-          const SizedBox(height: 10),
-          Text(
-            'The ring sent nothing for this day. Readings appear after a sync while you wear it.',
-            style: Txt.body(color: c.mute),
+        if (recs.isEmpty)
+          const EmptyState(
+            icon: Icons.insights,
+            title: 'No data yet',
+            message: 'The ring sent nothing for this day. Readings appear after a sync while you wear it.',
           ),
-        ],
         chart('Heart rate', 'bpm', pts((r) => r.validHr)),
         chart('HRV (RMSSD)', 'ms', pts((r) => r.validHrv)),
         chart('Skin temperature', '°C', pts((r) => r.validSkinTemp), digits: 1),
@@ -175,7 +167,6 @@ class _SleepSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.brand;
     final s = sleep;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,8 +194,6 @@ class _SleepSummary extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 4),
-        Divider(color: c.line),
       ],
     );
   }
