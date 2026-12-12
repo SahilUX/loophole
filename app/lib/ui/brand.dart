@@ -224,7 +224,8 @@ ThemeData loopholeTheme(Brightness b) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: Txt.barTitle(color: c.ink),
+      // No titleTextStyle here: it would override both sizes of the large app bar's title. The bar's title
+      // style comes from textTheme.titleLarge below, the large title's from headlineMedium.
       systemOverlayStyle: b == Brightness.dark
           ? SystemUiOverlayStyle.light
           : SystemUiOverlayStyle.dark,
