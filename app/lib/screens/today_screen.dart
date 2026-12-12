@@ -530,14 +530,16 @@ class _OnAmberChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: 24,
     padding: const EdgeInsets.symmetric(horizontal: 8),
-    alignment: Alignment.center,
     decoration: BoxDecoration(
       color: Brand.black,
       borderRadius: BorderRadius.circular(6),
     ),
-    child: Text(
-      text,
-      style: Txt.label(color: Brand.amber, weight: FontWeight.w800),
+    child: Center(
+      widthFactor: 1,
+      child: Text(
+        text,
+        style: Txt.label(color: Brand.amber, weight: FontWeight.w800),
+      ),
     ),
   );
 }

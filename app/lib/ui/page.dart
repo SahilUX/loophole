@@ -60,6 +60,10 @@ class BrandPage extends StatelessWidget {
         slivers: [
           CupertinoSliverNavigationBar(
             largeTitle: Text(title),
+            leading: (ModalRoute.of(context)?.canPop ?? false)
+                ? const _IosBack()
+                : null,
+            automaticallyImplyLeading: false,
             trailing: action,
             backgroundColor: c.ground.withValues(alpha: 0.86),
             border: null,
@@ -97,6 +101,54 @@ class BrandPage extends StatelessWidget {
               max: maxWidth,
               child: PinnedBar(detail: pinnedDetail, children: pinned!),
             ),
+    );
+  }
+}
+
+/// The iOS back button: a chevron and the previous page's title. Drawn here with the Material chevron, so the
+/// app needs no Cupertino icon font.
+class _IosBack extends StatelessWidget {
+  const _IosBack();
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = CupertinoTheme.of(context).primaryColor;
+    final route = ModalRoute.of(context);
+    final previous = route is CupertinoRouteTransitionMixin
+        ? route.previousTitle
+        : null;
+    final style = CupertinoTheme.of(
+      context,
+    ).textTheme.navActionTextStyle.copyWith(color: tint);
+    return Semantics(
+      button: true,
+      label: 'Back',
+      excludeSemantics: true,
+      child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(44, 44),
+        onPressed: () => Navigator.maybePop(context),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.arrow_back_ios_new, size: 22, color: tint),
+            const SizedBox(width: 4),
+            if (previous != null)
+              ValueListenableBuilder<String?>(
+                valueListenable: previous,
+                builder: (context, t, _) => ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Text(
+                    t ?? 'Back',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -37,6 +37,16 @@ Future<void> _settle(WidgetTester t) async {
   }
 }
 
+/// Taps the bar's back button: Material's arrow on Android, Loophole's own chevron and title on iOS.
+Future<void> _back(WidgetTester t) async {
+  final material = find.byTooltip('Back');
+  await t.tap(
+    material.evaluate().isNotEmpty
+        ? material.last
+        : find.bySemanticsLabel('Back').last,
+  );
+}
+
 /// Opens a sheet or a page from [open], then closes it again: Done for a sheet, the bar's back button for a
 /// page.
 Future<void> _visit(WidgetTester t, Finder open) async {
@@ -47,7 +57,7 @@ Future<void> _visit(WidgetTester t, Finder open) async {
   if (find.text('Done').evaluate().isNotEmpty) {
     await t.tap(find.text('Done'));
   } else {
-    await t.pageBack();
+    await _back(t);
   }
   await _settle(t);
 }
@@ -100,7 +110,7 @@ void main() {
           await t.tap(find.text('About Loophole'));
           await _settle(t);
           await _visit(t, find.text('Open-source licences'));
-          await t.pageBack();
+          await _back(t);
           await _settle(t);
           await t.ensureVisible(find.text('Forget this ring'));
           await _settle(t);

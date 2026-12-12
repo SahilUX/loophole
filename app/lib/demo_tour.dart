@@ -79,7 +79,9 @@ int _pointer = 9000;
 bool _matches(Widget w, String label) => switch (w) {
   Text(:final data?) => data == label,
   RichText(:final text) => text.toPlainText() == label,
-  Semantics(:final properties) => properties.label == label,
+  Semantics(:final properties) =>
+    properties.label == label ||
+        (properties.label?.startsWith('$label: ') ?? false),
   Tooltip(:final message?) => message == label,
   _ => false,
 };
