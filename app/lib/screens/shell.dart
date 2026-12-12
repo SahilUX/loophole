@@ -111,7 +111,7 @@ class _ShellState extends State<Shell> {
         bottomNavigationBar: CupertinoTabBar(
           currentIndex: _tab,
           onTap: _go,
-          activeColor: c.tint,
+          activeColor: c.ink, // the selected tab is ink in light and dark alike
           inactiveColor: c.mute,
           backgroundColor: c.ground.withValues(alpha: 0.86),
           border: Border(top: BorderSide(color: c.line, width: 0.5)),

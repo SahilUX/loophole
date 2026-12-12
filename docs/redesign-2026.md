@@ -192,7 +192,7 @@ Since 12 December 2026 the app follows section 1f of sahilsaleem.com's `design.m
 
 **Navigation is the platform's own** (1f.1, 1f.3):
 
-- **iPhone, iPad and iPhone Duo:** the Cupertino tab bar, translucent, tinted ink in light mode and amber in dark (amber on white fails contrast). Every page has a large title that folds into the bar as you scroll, with the iOS back button and swipe back. Pages slide in from the right.
+- **iPhone, iPad and iPhone Duo:** the Cupertino tab bar, translucent, with the selected tab in ink in both light and dark (amber on white fails contrast, and one treatment keeps every tab the same). Every page has a large title that folds into the bar as you scroll, with the iOS back button and swipe back. Pages slide in from the right.
 - **Android:** the Material 3 navigation bar with the amber pill, or a navigation rail on windows 840 wide or more. Every page has the Material large app bar, which also folds its title into the bar, and the back arrow. The system back gesture goes back within a tab first.
 - **One title per page.** The title is in the bar only. Controls that sat beside the old titles (the night arrows, the day arrows, 7 d / 30 d, the link chip) moved into the content under the title, because the bar holds one action.
 - **Each tab keeps its own stack**, so the tab bar stays while a detail page is open. Tapping the open tab goes back to its first page.
@@ -292,7 +292,7 @@ The app already runs on iPad. Proposed: two columns of the same blocks, centred 
 
 Where the brand and the platform clash, the platform wins:
 
-- **iPhone and iPad.** System status bar, home indicator, the Cupertino tab bar with a plain tint (black in light mode, amber in dark), large titles that fold into the bar, the back button and swipe back, sheet grabber and rounded top corners, a confirm dialog for Forget and the system Bluetooth prompt. Amber on white would fail, so light mode uses black for the tab itself.
+- **iPhone and iPad.** System status bar, home indicator, the Cupertino tab bar with the selected tab in ink, large titles that fold into the bar, the back button and swipe back, sheet grabber and rounded top corners, a confirm dialog for Forget and the system Bluetooth prompt. Amber on white would fail, so light mode uses black for the tab itself.
 - **Android.** Material 3 navigation bar (a rail on wide windows) with an amber pill and black icon, the large app bar with the back arrow, a drag handle and 28 dp sheet corners, a confirm dialog for Forget, the nearby devices prompt, a Material switch, and the widget.
 - The back gesture, the system sheet for share, and the permission prompts all stay the system's.
 
