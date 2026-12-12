@@ -12,7 +12,7 @@ APP=dev.loophole.app
 SHOTS='
 pair-scanning|pair-none
 pair-found|pair,wait:1500
-pair-none|pair-none,wait:21000
+pair-none|pair-none,wait:24000
 pair-denied|pair-denied
 today|full
 today-2|full,drag:650
