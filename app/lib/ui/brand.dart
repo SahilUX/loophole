@@ -61,7 +61,7 @@ class BrandColors extends ThemeExtension<BrandColors> {
     onDanger: Brand.white,
     dangerTint: Color(0xFFFDE2E7),
     focus: Brand.cobalt,
-    scrim: Color(0x80000000),
+    scrim: Color(0x80000000), // public-ok: a colour (50% black), not a time
     tint: Brand.black,
     link: Brand.cobalt,
   );

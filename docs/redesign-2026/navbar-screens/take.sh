@@ -8,7 +8,7 @@ platform=$1; out=$2; themes=${3:-both}; shift 3 || shift $#
 mkdir -p "$out"
 APP=dev.loophole.app
 
-# name|recipe (scene first, then steps; + is a space)
+# name|recipe (scene first, then steps; _ is a space, sent to the app as +)
 SHOTS='
 pair-scanning|pair-none
 pair-found|pair,wait:1500
@@ -21,36 +21,36 @@ today-learning|learning
 today-empty|empty
 today-syncing|syncing
 today-lost|lost
-recovery-info|full,tap:About+the+recovery+score
-day|full,tap:Heart+rate
-day-2|full,tap:Heart+rate,drag:3000
-day-empty|empty,tap:Heart+rate
-battery|full,tap:Ring+battery+details
-battery-wait|lost,tap:Ring+battery+details
+recovery-info|full,tap:About_the_recovery_score
+day|full,tap:Heart_rate
+day-2|full,tap:Heart_rate,drag:3000
+day-empty|empty,tap:Heart_rate
+battery|full,tap:Ring_battery_details
+battery-wait|lost,tap:Ring_battery_details
 breathe|full,tap:Breathwork
 breathe-run|full,tap:Breathwork,tap:Start,wait:2500
 sleep|full,tap:Sleep
 sleep-2|full,tap:Sleep,drag:650
 sleep-3|full,tap:Sleep,drag:3000
 sleep-empty|empty,tap:Sleep
-sleep-chart|full,tap:Sleep,tap:Heart+rate+overnight
-sleep-nights|full,tap:Sleep,tap:All+nights
-sleep-how|full,tap:Sleep,tap:How+sleep+is+estimated
+sleep-chart|full,tap:Sleep,tap:Heart_rate_overnight
+sleep-nights|full,tap:Sleep,tap:All_nights
+sleep-how|full,tap:Sleep,tap:How_sleep_is_estimated
 trends|full,tap:Trends
 trends-2|full,tap:Trends,drag:650
 trends-3|full,tap:Trends,drag:3000
-trends-30|full,tap:Trends,tap:30+d
+trends-30|full,tap:Trends,tap:30_d
 trends-empty|empty,tap:Trends
-trend-chart|full,tap:Trends,tap:Overnight+HRV
+trend-chart|full,tap:Trends,tap:Overnight_HRV
 ring|full,tap:Ring
 ring-2|full,tap:Ring,drag:650
 ring-3|full,tap:Ring,drag:3000
 ring-lost|lost,tap:Ring
-forget|full,tap:Ring,tap:Forget+this+ring
-activity|full,tap:Ring,tap:Ring+activity
-about|full,tap:Ring,tap:About+Loophole
-about-2|full,tap:Ring,tap:About+Loophole,drag:3000
-licences|full,tap:Ring,tap:About+Loophole,tap:Open-source+licences
+forget|full,tap:Ring,tap:Forget_this_ring
+activity|full,tap:Ring,tap:Ring_activity
+about|full,tap:Ring,tap:About_Loophole
+about-2|full,tap:Ring,tap:About_Loophole,drag:3000
+licences|full,tap:Ring,tap:About_Loophole,tap:Open-source_licences
 '
 
 only=" $* "
@@ -60,6 +60,7 @@ for theme in $themes; do
   echo "$SHOTS" | while IFS='|' read -r name recipe; do
     [ -z "$name" ] && continue
     if [ "$only" != "  " ] && [[ "$only" != *" $name "* ]]; then continue; fi
+    recipe=${recipe//_/+}
     steps=$(echo "$recipe" | tr ',' '\n' | wc -l)
     waits=$(echo "$recipe" | grep -o 'wait:[0-9]*' | cut -d: -f2 | paste -sd+ - | bc 2>/dev/null)
     if [ "$platform" = ios ]; then
