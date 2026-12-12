@@ -6,6 +6,8 @@ Status: proposed for Sahil's review, 3 December 2026. Revised 4 December 2026 af
 
 **Built 11 December 2026** on the recommended pick for every decision (D18 as decided in PR #6). The app follows the page rules in section 1e of sahilsaleem.com's `design.md`; see [Page rules (1e)](#page-rules-1e) for how each page meets them and where the build departs from this proposal. Screenshots of the app before and after, from a simulator and an emulator in demo mode, are in [redesign-2026/screens](redesign-2026/screens/index.html).
 
+**Native navigation, 12 December 2026.** The custom tab bar and page titles were replaced by each platform's own navigation, and every page now uses the standard components in section 1f of `design.md`. See [Native navigation and standard components (1f)](#native-navigation-and-standard-components-1f). Before and after screenshots of every page are in [redesign-2026/navbar-screens](redesign-2026/navbar-screens/index.html).
+
 This brings Loophole into Sahil's brand, direction H, the same system as sahilsaleem.com. Loophole's accent is amber. It keeps every screen and interaction the app has today, and changes how they look.
 
 This document was written before the build (Sahil said go on 10 December 2026). Its PR held the proposal, a clickable prototype at [prototype/index.html](prototype/index.html), and a PNG of each screen in [prototype/screens](prototype/screens). That PR changed no app behaviour.
@@ -169,19 +171,52 @@ Where this proposal and 1e disagree, 1e wins. The build changes three things fro
 
 | Page | Hero and title | Pinned CTA | Lists | Actions |
 | --- | --- | --- | --- | --- |
-| Pairing (scanning, found, none, Bluetooth off) | "Find your ring" (or "Allow Bluetooth"), rings as roomy rows | "Use this ring" or "Allow Bluetooth", pinned | One row per ring: "Ring ending 4F2A", signal | "Scan again" is plain text under the CTA |
-| Today | Greeting as title, amber recovery block is the hero | None (dashboard) | Tiles open the day sheet | Sync is an icon at the top right. Measure and Stop are plain text. Breathwork is a row |
-| Day sheet | Date as title, sleep summary as hero | "Done" in the sheet header | — | Day arrows sit by the title |
-| Breathe sheet | Breathing circle | "Start", then "End session", pinned | — | Length is a segmented control |
+| Pairing (scanning, found, none, Bluetooth off) | "Find your ring" (or "Allow Bluetooth") as the large title, rings as roomy rows | "Use this ring" or "Allow Bluetooth", pinned | One row per ring: "Ring ending 4F2A", signal | "Scan again" is plain text under the CTA |
+| Today | "Today" as the large title, amber recovery block is the hero | None (dashboard) | Tiles open the Day page | Sync is the bar's action. Measure and Stop are plain text. Breathwork is a row that opens its page |
+| Day page | "Day", the date with arrows under it, sleep summary as hero | None | — | Day arrows under the title |
+| Breathwork page | Breathing circle | "Start", then "End session", pinned | — | Length is a segmented control |
 | Battery sheet | Battery ring and estimate | — | Detail rows | — |
-| Sleep | "Sleep" title, amber block with time asleep | None | "All nights" opens a sheet of roomy rows | "All nights" and "How sleep is estimated" are plain text |
-| Chart sheet | Chart name, Lowest/Average/Highest | — | Rows of days when 31 or fewer | — |
-| Trends | "Trends" title, average sleep as hero | None | — | 7 d / 30 d control at the top right |
-| Ring (settings, the one entry point) | Battery ring as hero | None | Rows: Ring activity, Export my data, Add the widget (Android), About | Switches for settings. Export is a row. "Forget this ring" alone at the bottom: filled red with a trash icon, then a confirm |
-| Ring activity sheet | Title, Simple/All control | — | One row per event | — |
-| About sheet | Icon, name and version | — | Rows: Privacy policy, Send feedback, Open-source licences, GitHub | — |
+| Sleep | "Sleep", the night with arrows under it, amber block with time asleep | None | "All nights" opens a page of roomy rows | "All nights" and "How sleep is estimated" are rows |
+| Chart page | Chart name, Lowest/Average/Highest | — | Rows of days when 31 or fewer | — |
+| Trends | "Trends", 7 d / 30 d control under it, average sleep as hero | None | — | — |
+| Ring (settings, the one entry point) | Battery ring as hero | None | Rows: Ring activity, Export my data, Add the widget (Android), About Loophole | Switch rows for settings. "Forget this ring" alone at the end: filled red with an unlink icon, then a confirm |
+| Ring activity page | Title, Simple/All control | — | One row per event | — |
+| About page | Icon, name, version and Alpha chip | — | Rows: Made by Sahil Saleem, Privacy policy, Send feedback, Open-source licences, GitHub | — |
+| Licences page | One row per package, each opening its text | — | — | — |
 
 Nothing in Loophole is a list you add to, so no page has a +.
+
+## Native navigation and standard components (1f)
+
+Since 12 December 2026 the app follows section 1f of sahilsaleem.com's `design.md` ("Standard components") as well as 1e. Only the accent (amber) differs from Sahil's other apps.
+
+**Navigation is the platform's own** (1f.1, 1f.3):
+
+- **iPhone, iPad and iPhone Duo:** the Cupertino tab bar, translucent, with the selected tab in ink in both light and dark (amber on white fails contrast, and one treatment keeps every tab the same). Every page has a large title that folds into the bar as you scroll, with the iOS back button and swipe back. Pages slide in from the right.
+- **Android:** the Material 3 navigation bar with the amber pill, or a navigation rail on windows 840 wide or more. Every page has the Material large app bar, which also folds its title into the bar, and the back arrow. The system back gesture goes back within a tab first.
+- **One title per page.** The title is in the bar only. Controls that sat beside the old titles (the night arrows, the day arrows, 7 d / 30 d, the link chip) moved into the content under the title, because the bar holds one action.
+- **Each tab keeps its own stack**, so the tab bar stays while a detail page is open. Tapping the open tab goes back to its first page.
+- **Details are pages, explanations are sheets** (1e.3). Day, Breathwork, a chart, All nights, Ring activity, About and the licences are pages. Battery, "About the recovery score" and "How sleep is estimated" stay sheets, with a grabber, the title and Done.
+
+**Standard components** (`app/lib/ui/components.dart`, `app/lib/ui/page.dart`):
+
+- Rows (1f.8): 56 tall, or 72 with a detail line. No boxes or dividers. A surface fill shows while pressed. A chevron means it opens a page, and an arrow means it leaves the app.
+- Buttons (1f.5 to 1f.7): one pinned ink capsule per flow, plain-text secondary actions, and a filled red destructive button alone at the end of the content, always followed by a confirm dialog with stacked buttons.
+- Switch rows, the segmented control, section headings, status chips, empty states, skeleton rows while loading, a progress bar for the first sync and the error box all follow 1f.9 to 1f.14.
+- Focus ring (1f.4): 3 wide, 2 outside the shape, shown for keyboard focus only.
+- About (1f.15): icon, name, version with the Alpha chip, one sentence, then Made by, Privacy policy, Send feedback, Open-source licences (now brand rows instead of Flutter's licence page) and GitHub, then the legal line. There is no tip or payment link, and no "Use system colours" option.
+
+**Exceptions, decided by the lead (Sahil, 12 December 2026: "go with ur recommendations. ill decide if i want it changed when i use it"):**
+
+1. Flutter can't draw the real iOS 26 tab bar (Liquid Glass) or the iPad sidebar. The Cupertino tab bar and large-title bar are the closest match. iPad and the open iPhone Duo keep the bottom tab bar.
+2. Sheets are Material bottom sheets styled to 1f.11 on both platforms, not the iOS page sheet.
+3. Icons stay Material on iOS, so no new dependency (`cupertino_icons`) is needed.
+4. Today's title is "Today", not the greeting, so the folded bar and the tab label agree.
+5. The link chip is a status chip under the title: Connected in amber, Connecting and Searching neutral, No ring in red.
+6. "Forget this ring" uses an unlink icon, not a trash can, because readings are kept.
+7. The baseline segments under the recovery block use amber, not ink.
+8. Android's large app bar keeps Material's 16 dp title inset, not the 20 used by the content.
+9. In landscape, and on the open iPhone Duo, the iOS bar shows the small title only. That is how iOS treats large titles in landscape, and Flutter's bar follows it.
 
 ## Screens
 
@@ -257,8 +292,8 @@ The app already runs on iPad. Proposed: two columns of the same blocks, centred 
 
 Where the brand and the platform clash, the platform wins:
 
-- **iPhone and iPad.** System status bar, home indicator, sheet grabber and rounded top corners, an alert dialog for Forget, the system Bluetooth prompt, and a bottom tab bar with a plain tint (black in light mode, amber in dark) and a small amber mark under the selected tab. Amber on white would fail, so light mode uses black for the tab itself.
-- **Android.** Material 3 navigation bar with an amber pill and black icon, a Material 3 drag handle and 28 dp sheet corners, a Material dialog for Forget, the nearby devices prompt, a Material switch, and the widget.
+- **iPhone and iPad.** System status bar, home indicator, the Cupertino tab bar with the selected tab in ink, large titles that fold into the bar, the back button and swipe back, sheet grabber and rounded top corners, a confirm dialog for Forget and the system Bluetooth prompt. Amber on white would fail, so light mode uses black for the tab itself.
+- **Android.** Material 3 navigation bar (a rail on wide windows) with an amber pill and black icon, the large app bar with the back arrow, a drag handle and 28 dp sheet corners, a confirm dialog for Forget, the nearby devices prompt, a Material switch, and the widget.
 - The back gesture, the system sheet for share, and the permission prompts all stay the system's.
 
 ## Decisions for Sahil

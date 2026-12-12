@@ -148,14 +148,14 @@ void main() {
     ).listSync(recursive: true).whereType<File>()) {
       final text = f.readAsStringSync();
       for (final m in RegExp(r"'Recovery[^']*'").allMatches(text)) {
-        // Either the words say it, or the Experimental tag or note sits right after the heading.
+        // Either the words say it, or the Experimental chip or note sits right after the heading.
         final after = text.substring(
           m.end,
           (m.end + 300).clamp(0, text.length),
         );
         expect(
           m[0]! + after,
-          matches(RegExp(r"experimental|\(exp\.\)|BrandTag\('Experimental'\)")),
+          matches(RegExp(r"experimental|\(exp\.\)|Chip\('Experimental'\)")),
           reason: f.path,
         );
       }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'demo.dart';
+import 'demo_tour.dart';
 import 'licences.dart';
 import 'ring/ring_controller.dart';
 import 'screens/pair_screen.dart';
@@ -9,13 +10,17 @@ import 'screens/shell.dart';
 import 'ui/appearance.dart';
 import 'ui/brand.dart';
 
-void main() {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadDemoTour(
+    args,
+  ); // demo builds only: the screenshot tour's scene and steps
   LicenseRegistry.addLicense(extraLicences);
   final ring = RingController();
   kDemo ? seedDemo(ring) : ring.load();
   final appearance = Appearance()..load();
   runApp(LoopholeApp(ring: ring, appearance: appearance));
+  runDemoTour();
 }
 
 class LoopholeApp extends StatelessWidget {

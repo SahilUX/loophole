@@ -8,6 +8,7 @@ import '../ring/ring_client.dart';
 import '../ring/ring_controller.dart';
 import '../ui/brand.dart';
 import '../ui/components.dart';
+import '../ui/page.dart';
 
 /// "Ring ending 4F2A": the last four characters only, so the full Bluetooth name (which holds the hardware
 /// address) is never on screen.
@@ -51,7 +52,7 @@ class _PairScreenState extends State<PairScreen> {
       _waitedLong = false;
     });
     final denied = kDemo
-        ? kDemoScene == 'pair-denied' && !_demoAllowed
+        ? demoScene == 'pair-denied' && !_demoAllowed
         : !await RingController.ensurePermissions();
     if (denied) {
       setState(() => _problem = _Problem.denied);
@@ -61,7 +62,7 @@ class _PairScreenState extends State<PairScreen> {
     _patience = Timer(const Duration(seconds: 20), () {
       if (mounted) setState(() => _waitedLong = true);
     });
-    final stream = kDemo && kDemoScene == 'pair-none'
+    final stream = kDemo && demoScene == 'pair-none'
         ? const Stream<FoundRing>.empty()
         : kDemo
         ? Stream.periodic(
@@ -111,121 +112,88 @@ class _PairScreenState extends State<PairScreen> {
     final rings = _found.values.toList()
       ..sort((a, b) => b.rssi.compareTo(a.rssi));
     final denied = _problem == _Problem.denied;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Readable(
-          max: 560,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(gutter, 24, gutter, 24),
+    return BrandPage(
+      title: denied ? 'Allow Bluetooth' : 'Find your ring',
+      maxWidth: 560,
+      pinned: [
+        if (denied)
+          PrimaryButton(
+            'Allow Bluetooth',
+            icon: Icons.bluetooth,
+            onPressed: () async {
+              if (kDemo) {
+                // Demo: pretend permission was granted; never ask the system.
+                _demoAllowed = true;
+                await _start();
+                return;
+              }
+              if (!await RingController.ensurePermissions()) {
+                await openAppSettings();
+              }
+              await _start();
+            },
+          )
+        else
+          PrimaryButton(
+            'Use this ring',
+            icon: Icons.link,
+            busy: _connecting,
+            onPressed: _picked == null ? null : _use,
+          ),
+        const SizedBox(height: 4),
+        TextAction(
+          'Scan again',
+          icon: Icons.refresh,
+          onPressed: _connecting ? null : _start,
+        ),
+      ],
+      children: [
+        const RingGlyph(size: 56),
+        const SizedBox(height: 16),
+        Text(
+          denied
+              ? 'Bluetooth permission is needed to find your ring. Loophole uses it only to talk to the ring.'
+              : 'Your ring, your data. No account and no server: Loophole talks to your ring over Bluetooth and '
+                    'keeps readings in this app.',
+          style: Txt.body(color: c.ink),
+        ),
+        const SizedBox(height: 20),
+        if (_problem == _Problem.failed && _error != null) ...[
+          ErrorBox(_error!, onRetry: _connecting ? null : _start),
+          const SizedBox(height: 20),
+        ],
+        if (!denied && rings.isNotEmpty) ...[
+          SectionHeading(
+            rings.length == 1 ? 'Ring nearby' : 'Rings nearby',
+            top: 0,
+          ),
+          RowGroup(
             children: [
-              const RingGlyph(size: 56),
-              const SizedBox(height: 20),
-              Semantics(
-                header: true,
-                child: Text(
-                  denied ? 'Allow Bluetooth' : 'Find your ring',
-                  style: Txt.title(color: c.ink),
+              for (final r in rings)
+                _RingRow(
+                  ring: r,
+                  picked: r.id == _picked,
+                  onTap: _connecting
+                      ? null
+                      : () => setState(() => _picked = r.id),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                denied
-                    ? 'Bluetooth permission is needed to find your ring. Loophole uses it only to talk to the ring.'
-                    : 'Your ring, your data. No account and no server: Loophole talks to your ring over Bluetooth and '
-                          'keeps readings in this app.',
-                style: Txt.body(color: c.ink),
-              ),
-              const SizedBox(height: 28),
-              if (_problem == _Problem.failed && _error != null) ...[
-                AlertBlock(_error!),
-                const SizedBox(height: 20),
-              ],
-              if (!denied && rings.isNotEmpty) ...[
-                Text(
-                  rings.length == 1 ? 'Ring nearby' : 'Rings nearby',
-                  style: Txt.section(color: c.ink),
-                ),
-                const SizedBox(height: 4),
-                RowGroup(
-                  children: [
-                    for (final r in rings)
-                      _RingRow(
-                        ring: r,
-                        picked: r.id == _picked,
-                        onTap: _connecting
-                            ? null
-                            : () => setState(() => _picked = r.id),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 28),
-              ],
-              if (!denied && rings.isEmpty && !_waitedLong)
-                Row(
-                  children: [
-                    SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: c.ink,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Text(
-                      'Looking for rings nearby…',
-                      style: Txt.rowTitle(color: c.ink),
-                    ),
-                  ],
-                ),
-              if (!denied && rings.isEmpty && _waitedLong) ...[
-                Text('No ring found yet', style: Txt.section(color: c.ink)),
-                const SizedBox(height: 6),
-                const HandUnderline(),
-              ],
-              if (!denied) ...[
-                const SizedBox(height: 20),
-                _Tips(numbered: _waitedLong && rings.isEmpty),
-              ],
             ],
           ),
-        ),
-      ),
-      bottomNavigationBar: Readable(
-        max: 560,
-        child: PinnedBar(
-          children: [
-            if (denied)
-              PrimaryButton(
-                'Allow Bluetooth',
-                onPressed: () async {
-                  if (kDemo) {
-                    // Demo: pretend permission was granted; never ask the system.
-                    _demoAllowed = true;
-                    await _start();
-                    return;
-                  }
-                  if (!await RingController.ensurePermissions()) {
-                    await openAppSettings();
-                  }
-                  await _start();
-                },
-              )
-            else
-              PrimaryButton(
-                'Use this ring',
-                busy: _connecting,
-                onPressed: _picked == null ? null : _use,
-              ),
-            const SizedBox(height: 4),
-            QuietButton(
-              'Scan again',
-              icon: Icons.refresh,
-              onPressed: _connecting ? null : _start,
-            ),
-          ],
-        ),
-      ),
+          const SizedBox(height: 20),
+        ],
+        if (!denied && rings.isEmpty && !_waitedLong)
+          const LoadingRows(count: 1, label: 'Looking for rings nearby'),
+        if (!denied && rings.isEmpty && _waitedLong)
+          const EmptyState(
+            icon: Icons.bluetooth_searching,
+            title: 'No ring found yet',
+            message: 'Loophole is still looking. These usually help:',
+          ),
+        if (!denied) ...[
+          const SizedBox(height: 12),
+          _Tips(numbered: _waitedLong && rings.isEmpty),
+        ],
+      ],
     );
   }
 }
@@ -247,7 +215,7 @@ class _RingRow extends StatelessWidget {
     return Semantics(
       selected: picked,
       inMutuallyExclusiveGroup: true,
-      child: BrandRow(
+      child: ListRow(
         title: ringSuffix(ring.name),
         subtitle: signal,
         onTap: onTap,
@@ -298,7 +266,7 @@ class _Tips extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 32,
-                  child: Text('${i + 1}', style: Txt.display(24, color: c.ink)),
+                  child: Text('${i + 1}', style: Txt.sheetTitle(color: c.ink)),
                 ),
                 Expanded(
                   child: Text(t, style: Txt.body(color: c.ink)),
