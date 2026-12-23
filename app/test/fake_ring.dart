@@ -29,6 +29,9 @@ class FakeRing extends Fake implements RingClient {
   /// Commands the ring says no to.
   final refused = <String>{};
 
+  /// Commands whose answer waits for the completer.
+  final held = <String, Completer<void>>{};
+
   final breathing = StreamController<BreathSample>.broadcast();
 
   /// How far this ring's clock is from the phone's, in seconds.
@@ -46,6 +49,8 @@ class FakeRing extends Fake implements RingClient {
 
   Future<bool> _ask(String command) async {
     sent.add(command);
+    final wait = held[command];
+    if (wait != null) await wait.future;
     if (silent.contains(command)) throw TimeoutException(secret);
     return !refused.contains(command);
   }

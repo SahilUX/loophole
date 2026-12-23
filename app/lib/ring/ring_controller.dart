@@ -369,7 +369,7 @@ class RingController extends ChangeNotifier {
         notifyListeners();
       }
     }
-    if (healthOn && gen == _generation) await exportHealth();
+    if (healthOn && gen == _generation) unawaited(exportHealth());
     return gen == _generation ? ok : null;
   }
 
@@ -430,6 +430,7 @@ class RingController extends ChangeNotifier {
     }
     final gen = _generation;
     _liveStarting = true;
+    var stopping = false;
     final key = (c.deviceId, _Sensor.live);
     final owed = _owedStops[key];
     _owedStops[key] = Object();
@@ -447,11 +448,18 @@ class RingController extends ChangeNotifier {
       if (gen != _generation) return null;
       message = 'Live heart rate didn\'t start (${errorKind(e)}).';
       notifyListeners();
-      // The ring may have started without answering.
-      if (client == c) await _stop(c, _Sensor.live);
+      // The ring may have started without answering. The person hears of the failure now; no start until the stop ends.
+      if (client == c) {
+        stopping = true;
+        unawaited(
+          _stop(c, _Sensor.live).whenComplete(() {
+            if (gen == _generation) _liveStarting = false;
+          }),
+        );
+      }
       return false;
     } finally {
-      if (gen == _generation) _liveStarting = false;
+      if (!stopping && gen == _generation) _liveStarting = false;
     }
     message = null;
     liveRunning = true;
@@ -565,6 +573,7 @@ class RingController extends ChangeNotifier {
     }
     final gen = _generation;
     _breathStarting = true;
+    var stopping = false;
     final key = (c.deviceId, _Sensor.breath);
     try {
       if (liveRunning) await stopLiveHr();
@@ -585,11 +594,18 @@ class RingController extends ChangeNotifier {
       if (gen != _generation) return null;
       message = 'Breathing mode didn\'t start (${errorKind(e)}).';
       notifyListeners();
-      // The ring may have started without answering.
-      if (client == c) await _stop(c, _Sensor.breath);
+      // The ring may have started without answering. The person hears of the failure now; no start until the stop ends.
+      if (client == c) {
+        stopping = true;
+        unawaited(
+          _stop(c, _Sensor.breath).whenComplete(() {
+            if (gen == _generation) _breathStarting = false;
+          }),
+        );
+      }
       return false;
     } finally {
-      if (gen == _generation) _breathStarting = false;
+      if (!stopping && gen == _generation) _breathStarting = false;
     }
     message = null;
     breathRunning = true;

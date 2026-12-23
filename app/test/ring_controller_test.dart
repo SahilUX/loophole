@@ -299,6 +299,7 @@ void main() {
       expectMessage();
       expect(ring.breathRunning, isFalse);
       expect(fake.count('breath stop'), 1);
+      await settle();
       await ring.forget();
       expect(fake.count('breath stop'), 1);
     });
@@ -425,6 +426,7 @@ void main() {
         await settle();
         await start(ring);
         expect(ring.message, isNotNull);
+        await settle();
         fake.silent.clear();
         await start(ring);
         expect(running(ring), isTrue);

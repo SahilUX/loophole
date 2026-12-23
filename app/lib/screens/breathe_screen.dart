@@ -47,7 +47,7 @@ class _BreatheScreenState extends State<BreatheScreen> {
                   icon: Icons.play_arrow,
                   onPressed: ring.connected
                       ? () {
-                          if (ring.breathStarting) return;
+                          if (ring.breathStarting || ring.liveStarting) return;
                           Haptics.commit();
                           _key.currentState?.start();
                         }

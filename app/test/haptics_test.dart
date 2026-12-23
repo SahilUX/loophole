@@ -214,6 +214,51 @@ void main() {
       });
     }
 
+    for (final (sensor, start, starting) in [
+      (
+        'live',
+        (RingController r) => r.startLiveHr(),
+        (RingController r) => r.liveStarting,
+      ),
+      (
+        'breath',
+        (RingController r) => r.startBreath(const Duration(minutes: 1)),
+        (RingController r) => r.breathStarting,
+      ),
+    ]) {
+      test('$sensor: a failed start is known before its stop ends', () async {
+        final stop = Completer<void>();
+        final fake = FakeRing()
+          ..silent.add('$sensor start')
+          ..held['$sensor stop'] = stop;
+        final ring = RingController()..client = fake;
+        expect(await start(ring), isFalse);
+        expect(starting(ring), isTrue);
+        expect(await start(ring), isNull);
+        expect(fake.count('$sensor start'), 1);
+        stop.complete();
+        await settle();
+        expect(starting(ring), isFalse);
+        expect(fake.count('$sensor stop'), 1);
+      });
+    }
+
+    testWidgets('Start is ignored while live heart rate is starting', (t) async {
+      final answer = Completer<void>();
+      final fake = FakeRing()
+        ..refused.add('live start')
+        ..held['live start'] = answer;
+      final ring = RingController()..client = fake;
+      final live = ring.startLiveHr();
+      await _show(t, BreatheScreen(ring: ring));
+      await _tap(t, find.text('Start'));
+      expect(played, isEmpty);
+      expect(fake.count('breath start'), 0);
+      answer.complete();
+      await t.pump();
+      expect(await live, isFalse);
+    });
+
     testWidgets('a mode change that works has no result', (t) async {
       final ring = RingController()..client = FakeRing();
       await _show(t, RingScreen(ring: ring, appearance: Appearance()));
