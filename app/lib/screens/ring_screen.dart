@@ -131,6 +131,10 @@ class RingScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (connected && ring.message != null) ...[
+            const SizedBox(height: 16),
+            ErrorBox(ring.message!),
+          ],
           const SectionHeading('Battery mode'),
           Segmented<BatteryMode>(
             values: BatteryMode.values,
@@ -271,13 +275,16 @@ class ActivityScreen extends StatefulWidget {
 
 class _ActivityScreenState extends State<ActivityScreen> {
   bool _all = false;
+  bool _asked = false; // the log is asked for after the first frame
 
   @override
   void initState() {
     super.initState();
     // After the first frame: loading notifies listeners, which can't happen mid-build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.ring.loadEvents();
+      if (!mounted) return;
+      _asked = true;
+      widget.ring.loadEvents();
     });
   }
 
@@ -296,6 +303,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   (_all || friendlyEvent(e.code) != null),
             )
             .toList();
+        final loading = ring.eventsLoading || !_asked;
         return BrandPage(
           title: 'Ring activity',
           children: [
@@ -311,9 +319,20 @@ class _ActivityScreenState extends State<ActivityScreen> {
               style: Txt.meta(color: c.mute),
             ),
             const SizedBox(height: 12),
-            if (ring.events.isEmpty)
-              const LoadingRows(count: 4, label: 'Reading the ring\'s log')
-            else if (evs.isEmpty)
+            if (ring.eventsError != null && !loading) ...[
+              ErrorBox(ring.eventsError!, onRetry: ring.loadEvents),
+              const SizedBox(height: 16),
+            ],
+            if (ring.events.isEmpty) ...[
+              if (loading)
+                const LoadingRows(count: 4, label: 'Reading the ring\'s log')
+              else if (ring.eventsError == null)
+                const EmptyState(
+                  icon: Icons.history,
+                  title: 'Nothing to show',
+                  message: 'The ring\'s log is empty.',
+                ),
+            ] else if (evs.isEmpty)
               const EmptyState(
                 icon: Icons.history,
                 title: 'Nothing to show',
