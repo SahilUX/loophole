@@ -51,6 +51,7 @@ Loophole has no server and no code that sends data to one. A release build of th
 - Readings leave the app when you export the CSV or turn on Health Connect. What happens to them after that, including any sync, is up to the app that gets them. Loophole writes heart rate, HRV, SpO2, steps and sleep to Health Connect and asks for write access only. The iOS app carries the HealthKit entitlement and Apple Health usage strings because the `health` package links HealthKit, but it doesn't write to Apple Health yet, and when it does it will ask for write access only and read nothing. Exporting leaves a copy of the CSV in the app's temporary folder until the next export replaces it or the system clears it.
 - A ring's Bluetooth name holds its hardware address (on my ring the two match). The app's pairing screen shows only its last four characters ("Ring ending 4F2A"), and `loophole-ring scan` prints it. Elsewhere the app says "your ring" and shows errors by type, and the dashboard numbers the rings. The name is stored in the app's settings and file names, and the app's system logs may hold what Bluetooth libraries write there.
 - The About page has links to the privacy policy, the source code, the author's website and a feedback email address. Tapping one hands it to your browser or mail app (through the `url_launcher` plugin); Loophole itself makes no network request, and nothing is opened unless you tap.
+- The screens are drawn with Flutter's own `material_ui` and `cupertino_ui` packages. They add no permission, and Loophole makes no network request through them.
 
 ## Layout
 
@@ -64,7 +65,7 @@ Loophole has no server and no code that sends data to one. A release build of th
 
 ## App (Flutter, `app/`)
 
-Android 12 or newer and iOS from one codebase. You need Flutter 3.47.8 or newer (Dart 3.13.7), and Android Studio's SDK or Xcode. Last built with Flutter 3.50.4: a release APK on JDK 17, and iOS without signing.
+Android 12 or newer and iOS from one codebase. You need Flutter 3.47.8 or newer (Dart 3.13.7), and Android Studio's SDK or Xcode. Last built with Flutter 3.50.4: a release APK on JDK 17, and iOS without signing. I haven't built this version with an older Flutter.
 
 ```
 cd app
