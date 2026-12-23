@@ -64,7 +64,7 @@ Loophole has no server and no code that sends data to one. A release build of th
 
 ## App (Flutter, `app/`)
 
-Android 12 or newer and iOS from one codebase. You need Flutter, and Android Studio's SDK or Xcode.
+Android 12 or newer and iOS from one codebase. You need Flutter 3.47 or newer, and Android Studio's SDK or Xcode. Last built with Flutter 3.50.4: a release APK on JDK 17, and iOS without signing.
 
 ```
 cd app
