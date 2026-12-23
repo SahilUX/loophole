@@ -6,7 +6,7 @@ What Loophole relies on. I worked it out with one Ultrahuman Ring AIR, in late O
 
 Each table says what a fact rests on:
 
-- **GB**: documented by [Gadgetbridge](https://gadgetbridge.org/internals/specifics/ultrahuman-protocol/) or in its code, for older firmware (its page names 02.00.07.46). The firmware my logs came from isn't recorded here, so a difference between the two may only be a firmware difference. See [Credit](../README.md#credit).
+- **GB**: documented by [Gadgetbridge](https://gadgetbridge.org/internals/specifics/ultrahuman-protocol/) or in its code. Its page is for firmware 02.00.07.46. The firmware my logs came from isn't recorded here, so a difference between the two may only be a firmware difference. See [Credit](../README.md#credit).
 - **Log**: in a private Bluetooth log I still have, either the official app talking to my ring or my Mac doing so.
 - **Mac**: the part of those logs where my own code sent the command and the ring answered.
 - **Not kept**: I noted it while building and have nothing left to show for it.
@@ -34,7 +34,7 @@ The ring advertises as `UH_` plus 12 hex digits (GB, Log), and on mine they are 
 - Byte 0 is the opcode. Integers are little-endian unless noted. Times are Unix seconds (GB, Log).
 - Replies: `opcode result detail payload crc`. Result `00` is success, `ee` no data, `ff` failure (GB); `13` ends history (Log). One other history reply, with result `0f`, appears 20 times across 9 of my logs; its meaning is unknown.
 - Stream frames: `opcode <u16 length> payload crc` (Log).
-- The CRC is CRC-16/CCITT-FALSE, little-endian, over the payload, which starts at byte 3. In replies to `79`, `0f`, `10` and `14` the header repeats a two-byte page or sub-command, so the payload starts at byte 5. With that, every reply and stream frame in my logs checks (Log). GB guessed a checksum; the 12 example replies on its page pass this CRC too (computed 2026-12-23, `02` and `70` included), so it also holds on that older firmware.
+- The CRC is CRC-16/CCITT-FALSE, little-endian, over the payload, which starts at byte 3. In replies to `79`, `0f`, `10` and `14` the header repeats a two-byte page or sub-command, so the payload starts at byte 5. With that, every reply and stream frame in my logs checks (Log). GB guessed a checksum; the 12 example replies on its page pass this CRC too (computed 2026-12-23, `02` and `70` included), so it also holds on that firmware.
 
 ## Commands Loophole sends
 
@@ -86,7 +86,7 @@ Setting the clock (`02`, GB), the sleep window (`0a`), clock management (`10`), 
 | 28, 29 | kept raw | GB: one stress value. They could also be SDNN and a breathing rate, but byte 29 was never a plausible rate in my records. Unresolved, not used. See "Outside readings" below |
 | 30-31 | record index | GB, Log |
 
-The pulse, temperature and motion times can differ. GB says that depends on the ring's mode, and OpenStrap's protocol file says they diverge in workout mode. How often they differ in normal wear is unknown. The Python tools keep all three; the app keeps only the pulse time and files steps and temperature under it.
+The pulse, temperature and motion times can differ. GB says that depends on the ring's mode, and OpenStrap's protocol file says they diverge in workout mode. How often they differ in normal wear is unknown. The Python parser keeps all three; the app keeps only the pulse time and files steps and temperature under it.
 
 What counts as a real reading is decided in `app/lib/ring/protocol.dart`, with the reason for each limit next to it. Off the finger the ring usually repeats its last HRV value (Log: 76 of the 85 unworn records that hold one).
 
