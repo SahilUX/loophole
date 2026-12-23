@@ -52,7 +52,7 @@ class RingController extends ChangeNotifier {
   RingIdentity? identity;
   bool? spo2On;
 
-  /// The ring's clock minus the phone's, in seconds, from the last sync that could read it.
+  /// The ring's clock minus the phone's, in seconds, at the last sync. Null if the ring didn't say.
   int? clockOffset;
   List<LogEntry> events = const [];
   bool eventsLoading = false;
@@ -324,7 +324,7 @@ class RingController extends ChangeNotifier {
       final stopped = await _sendOwedStops(c);
       final offset = await _readClockOffset(c);
       if (gen != _generation) return;
-      clockOffset = offset ?? clockOffset;
+      clockOffset = offset;
       final (first, last) = await c.historyBounds();
       if (last != null) {
         final got = await fetchHistory(

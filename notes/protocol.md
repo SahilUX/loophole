@@ -41,7 +41,7 @@ The ring advertises as `UH_` plus 12 hex digits (GB, Log), and on mine they are 
 | Bytes | What it does | Source |
 | --- | --- | --- |
 | `04 <u16 index>` | History from that record on, up to seven records a reply | GB, Log |
-| `05` | Ring clock | GB, Log |
+| `05` | Ring clock. The app reads it at each sync and compares it with the phone's UTC time. Whether a ring's clock drifts is unknown, and the app's check has not been tried on a ring | GB, Log |
 | `07` / `08` | Oldest / newest record index | GB. No frames kept; the Android app's sync depends on them |
 | | The record index is a u16 that other projects (OpenStrap, Gadgetbridge) treat as wrapping, oldest > newest meaning wrapped. Not seen on a ring here. The Python tools and the app now compute the history start modulo 65536; whether one `04` request streams across the wrap is unknown, so the app copes with either: if a reply stops at 65535, it asks for the rest from 0. GB also says a "soft reset" starts the index again at 1; not seen here either. The app asks for its newest stored record again and, if the reply has records but not that one, takes it as a reset and asks for everything from the oldest; neither has been tried on a ring. | OpenStrap, GB |
 | `09` | Oldest and newest record index in one reply | Log, Mac |

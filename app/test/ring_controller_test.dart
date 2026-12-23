@@ -771,6 +771,16 @@ void main() {
       expect(ring.clockOffset, isNull);
     });
 
+    test('an old difference goes when the ring stops saying', () async {
+      final fake = _FakeRing()..clockOff = -600;
+      final ring = RingController()..client = fake;
+      await ring.sync();
+      expect(ring.clockOffset, isNotNull);
+      fake.silent.add('clock');
+      await ring.sync();
+      expect(ring.clockOffset, isNull);
+    });
+
     test('a ring that doesn\'t say still syncs', () async {
       final fake = _FakeRing()..silent.add('clock');
       final ring = RingController()..client = fake;
