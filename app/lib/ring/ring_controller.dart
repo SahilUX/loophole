@@ -289,7 +289,14 @@ class RingController extends ChangeNotifier {
         );
         if (gen != _generation) return;
         final added = mergeRecords(records, got);
-        if (added.isNotEmpty) await _store?.append(added);
+        try {
+          if (added.isNotEmpty) await _store?.append(added);
+        } catch (_) {
+          // Kept only in memory, they would look stored and never be asked for again.
+          final unsaved = added.toSet();
+          records.removeWhere(unsaved.contains);
+          rethrow;
+        }
       }
       // A message that appeared while syncing is about something else.
       if (gen == _generation && message == oldMessage) message = null;

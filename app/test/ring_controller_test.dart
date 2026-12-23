@@ -103,10 +103,14 @@ class _FakeRing extends Fake implements RingClient {
 
 class _MemoryStore extends Fake implements RecordStore {
   final kept = <Record>[];
+  bool full = false;
   @override
   Future<List<Record>> load() async => List.of(kept);
   @override
-  Future<void> append(Iterable<Record> records) async => kept.addAll(records);
+  Future<void> append(Iterable<Record> records) async {
+    if (full) throw const FileSystemException(_secret);
+    kept.addAll(records);
+  }
 }
 
 Record _record(int index) => Record(
@@ -478,6 +482,24 @@ void main() {
         ..message = 'Sync failed.';
       await ring.sync();
       expect(ring.message, isNull);
+    });
+
+    test('records that could not be saved are asked for again', () async {
+      final fake = _FakeRing()
+        ..bounds = (1, 2)
+        ..history = Future.value([_record(1), _record(2)]);
+      final store = _MemoryStore()..full = true;
+      final ring = _controller({'a': fake}, {'first': store});
+      await ring.choose(_a);
+      await _settle();
+      expect(ring.records, isEmpty);
+      expect(ring.message, startsWith('Sync failed'));
+      expect(ring.message, isNot(contains(_secret)));
+      store.full = false;
+      await ring.sync();
+      expect(ring.records, hasLength(2));
+      expect(store.kept, hasLength(2));
+      await ring.forget();
     });
 
     test('a message that appears during the sync stays', () async {
