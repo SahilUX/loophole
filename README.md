@@ -87,9 +87,18 @@ The icon's source is `docs/app-icon/icon.svg` (repository root). `docs/app-icon/
 
 The look follows the 2026 redesign in `docs/redesign-2026.md`, with each platform's own navigation: the iOS tab bar and large titles on iPhone and iPad, Material's navigation bar and large app bar on Android. The type is Archivo, bundled in the app under the SIL Open Font License.
 
-### Demo mode
+### Sample data and demo mode
 
-`flutter run --dart-define=LOOPHOLE_DEMO=true` starts the app with generated readings (a fixed seed, not a real ring) and no Bluetooth or Health Connect writes. It exists for screenshots on a simulator. `--dart-define=LOOPHOLE_SCENE=` picks a state: `full` (default), `learning`, `empty`, `lost`, `pair`, `pair-none` or `pair-denied`. A normal build has demo mode off.
+**Sample data** is for looking round the app without a ring. "Try with sample data" on the pairing page opens the app with generated readings (a fixed seed, not a real ring), and "Leave sample data" at the end of the Ring page goes back to pairing. Today and Ring show a "Sample data" chip meanwhile. It uses no Bluetooth, stores no readings and asks for no permission, though the pairing page itself asks for Bluetooth when it opens. CSV export, the home-screen widget, Health Connect and running in the background are off. The app doesn't remember it: a restart goes back to normal. It has unit tests, but I haven't tried it on a phone.
+
+**Demo mode** is a separate build for screenshots on a simulator. `flutter run --dart-define=LOOPHOLE_DEMO=true` starts with the same generated readings, and no Bluetooth or Health Connect writes. It leaves out the chip and keeps the Ring page as it looks with a real ring. `--dart-define=LOOPHOLE_SCENE=` picks a state: `full` (default), `learning`, `empty`, `lost`, `pair`, `pair-none` or `pair-denied`. A normal build has demo mode off.
+
+One test needs a demo build, and is skipped otherwise:
+
+```
+cd app
+flutter test test/demo_build_test.dart --dart-define=LOOPHOLE_DEMO=true --dart-define=LOOPHOLE_SCENE=pair-denied
+```
 
 ## Python tools
 

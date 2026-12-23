@@ -56,6 +56,8 @@ void main() {
     testWidgets('a link no app can open shows a message (throws: $throws)', (
       t,
     ) async {
+      final before = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = before);
       final fake = _NoApp(throws: throws);
       UrlLauncherPlatform.instance = fake;
       await t.pumpWidget(

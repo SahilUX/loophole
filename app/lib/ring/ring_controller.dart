@@ -68,9 +68,27 @@ class RingController extends ChangeNotifier {
   String? message;
   final List<Record> records = []; // sorted by timestamp
 
-  /// Demo mode (lib/demo.dart): generated readings, no Bluetooth. Never set in a normal build.
+  /// Showing generated readings (lib/demo.dart): no Bluetooth, and nothing stored, exported or asked of the
+  /// phone. Set by "Try with sample data" and in demo builds.
   bool demo = false;
+
+  /// [demo] in the shipped app, which says so on screen and turns off what can't be used. A demo build keeps
+  /// the look of a real ring for its screenshots.
+  bool get sampleMode => demo && !kDemo;
   Timer? _demoLive, _demoBreath; // demo mode only: generated readings
+
+  /// Clears everything and switches to demo mode. [seedDemo] fills in the readings.
+  void enterDemo() {
+    _reset();
+    demo = true;
+  }
+
+  /// Back to having no ring. Saved settings are not touched.
+  void leaveDemo() {
+    if (!demo) return;
+    _reset();
+    notifyListeners();
+  }
 
   /// Demo mode filled the fields directly; tell the screens.
   void demoReady() => notifyListeners();
@@ -98,6 +116,7 @@ class RingController extends ChangeNotifier {
     final gen = ++_generation;
     final prefs = await SharedPreferences.getInstance();
     healthOn = prefs.getBool('healthOn') ?? false;
+    // The pairing page shows until this is done, so sample data can be opened meanwhile.
     if (gen != _generation) return;
     ringId = prefs.getString('ringId');
     ringName = prefs.getString('ringName');
@@ -169,6 +188,7 @@ class RingController extends ChangeNotifier {
     _breathSub?.cancel();
     _demoLive?.cancel();
     _demoBreath?.cancel();
+    demo = false;
     link = LinkState.noRing;
     ringId = null;
     ringName = null;
@@ -281,9 +301,11 @@ class RingController extends ChangeNotifier {
   Future<void> sync() async {
     if (demo) {
       if (syncing || !connected) return;
+      final gen = _generation;
       syncing = true;
       notifyListeners();
       await Future<void>.delayed(const Duration(milliseconds: 1500));
+      if (gen != _generation) return;
       syncing = false;
       notifyListeners();
       return;
@@ -478,7 +500,9 @@ class RingController extends ChangeNotifier {
   Future<void> startBreath(Duration length) async {
     if (demo) {
       if (breathRunning || !connected) return;
+      final gen = _generation;
       if (liveRunning) await stopLiveHr();
+      if (gen != _generation) return;
       breathHr.clear();
       breathRunning = true;
       var n = 0;
@@ -596,9 +620,12 @@ class RingController extends ChangeNotifier {
 
   Future<void> setHealth(bool on) async {
     if (demo) {
-      // Demo readings are made up: never write them anywhere.
-      healthOn = on;
-      notifyListeners();
+      // Demo readings are made up: never write them anywhere. The switch moves only in a demo build, so the
+      // person's own setting is still there after sample mode.
+      if (kDemo) {
+        healthOn = on;
+        notifyListeners();
+      }
       return;
     }
     if (ringName == null) return;
@@ -623,7 +650,7 @@ class RingController extends ChangeNotifier {
   }
 
   Future<void> exportHealth() async {
-    if (ringName == null || records.isEmpty) return;
+    if (demo || ringName == null || records.isEmpty) return;
     final gen = _generation;
     try {
       // A copy: the list is refilled when the ring changes.
@@ -644,6 +671,7 @@ class RingController extends ChangeNotifier {
 
   /// Push the latest numbers to the home-screen widget (at most once a minute).
   Future<void> updateWidget({bool force = false}) async {
+    if (demo) return;
     final now = DateTime.now();
     if (!force &&
         _widgetAt != null &&
@@ -715,7 +743,7 @@ class RingController extends ChangeNotifier {
   }
 
   Future<void> allowBackground() async {
-    if (!Platform.isAndroid) return;
+    if (demo || !Platform.isAndroid) return;
     final st = await Permission.ignoreBatteryOptimizations.request();
     backgroundAllowed = st.isGranted;
     notifyListeners();
