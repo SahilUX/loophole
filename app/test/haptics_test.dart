@@ -243,7 +243,9 @@ void main() {
       });
     }
 
-    testWidgets('Start is ignored while live heart rate is starting', (t) async {
+    testWidgets('Start is ignored while live heart rate is starting', (
+      t,
+    ) async {
       final answer = Completer<void>();
       final fake = FakeRing()
         ..refused.add('live start')

@@ -406,7 +406,7 @@ class RingController extends ChangeNotifier {
     return ok;
   }
 
-  /// A start has been sent and not answered: another one would be ignored.
+  /// A start, or the stop after a failed one, still waits for the ring: another start would be ignored.
   bool get liveStarting => _liveStarting;
   bool get breathStarting => _breathStarting;
 
