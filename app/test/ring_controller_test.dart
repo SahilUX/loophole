@@ -41,6 +41,9 @@ class _FakeRing extends Fake implements RingClient {
 
   final breathing = StreamController<BreathSample>.broadcast();
 
+  /// How far this ring's clock is from the phone's, in seconds.
+  int clockOff = 0;
+
   (int?, int?) bounds = (null, null);
   Future<List<Record>> history = Future.value(const []);
   Future<List<LogEntry>> Function() log = () async => const [];
@@ -85,6 +88,12 @@ class _FakeRing extends Fake implements RingClient {
   Future<String?> firmware() async => version;
   @override
   Future<String?> serial() => lateSerial?.future ?? Future.value(sn);
+
+  @override
+  Future<int> ringTime() async {
+    await _ask('clock');
+    return DateTime.now().millisecondsSinceEpoch ~/ 1000 + clockOff;
+  }
 
   @override
   Future<(int?, int?)> historyBounds() async {
@@ -749,6 +758,39 @@ void main() {
     });
   });
 
+  group('the ring\'s clock', () {
+    test('is read on each sync, and forgotten with the ring', () async {
+      final fake = _FakeRing()..clockOff = -600;
+      final ring = RingController()..client = fake;
+      await ring.sync();
+      expect(ring.clockOffset, closeTo(-600, 5));
+      fake.clockOff = 0;
+      await ring.sync();
+      expect(ring.clockOffset, closeTo(0, 5));
+      await ring.forget();
+      expect(ring.clockOffset, isNull);
+    });
+
+    test('an old difference goes when the ring stops saying', () async {
+      final fake = _FakeRing()..clockOff = -600;
+      final ring = RingController()..client = fake;
+      await ring.sync();
+      expect(ring.clockOffset, isNotNull);
+      fake.silent.add('clock');
+      await ring.sync();
+      expect(ring.clockOffset, isNull);
+    });
+
+    test('a ring that doesn\'t say still syncs', () async {
+      final fake = _FakeRing()..silent.add('clock');
+      final ring = RingController()..client = fake;
+      await ring.sync();
+      expect(fake.count('bounds'), 1);
+      expect(ring.clockOffset, isNull);
+      expect(ring.message, isNull);
+    });
+  });
+
   group('activity page', () {
     testWidgets('loading, then empty', (t) async {
       final reply = Completer<List<LogEntry>>();
@@ -804,6 +846,17 @@ void main() {
   });
 
   group('Today', () {
+    testWidgets('a note when the ring\'s clock is off', (t) async {
+      final ring = RingController()..clockOffset = -600;
+      await _show(t, TodayScreen(ring: ring, openSleep: () {}));
+      expect(find.textContaining('about 10 minutes behind'), findsOneWidget);
+      expect(find.byType(ErrorBox), findsNothing);
+      ring.clockOffset = 5;
+      ring.demoReady();
+      await t.pump();
+      expect(find.textContaining('minutes behind'), findsNothing);
+    });
+
     testWidgets('Try again syncs and clears the message', (t) async {
       final fake = _FakeRing();
       final ring = RingController()
