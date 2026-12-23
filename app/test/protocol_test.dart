@@ -125,6 +125,22 @@ void main() {
     );
   });
 
+  test('where a history sync resumes', () {
+    expect(historyResume(100, 500, 300), 300);
+    expect(historyResume(100, 500, 500), 500); // nothing new
+    expect(historyResume(100, 500, 100), 100);
+    expect(historyResume(100, 500, null), 100); // nothing stored
+    expect(historyResume(60000, 200, 65530), 65530); // wrapped
+    expect(historyResume(60000, 200, 100), 100);
+    expect(historyResume(60000, 200, 201), 60000);
+    expect(historyResume(100, 500, 50), 100); // aged out
+    expect(historyResume(60000, 200, 59999), 60000);
+    expect(historyResume(1, 20, 300), 1); // reset below the old index
+    expect(historyResume(null, 200, 150), 150);
+    expect(historyResume(null, 200, 300), 0);
+    expect(historyResume(null, 200, null), 0);
+  });
+
   test('state record', () {
     final s = parseState(
       layout(76, {

@@ -14,6 +14,7 @@ import '../data/record_store.dart';
 import '../analysis/daily.dart';
 import '../demo.dart';
 import '../ui/widget_image.dart';
+import 'history.dart';
 import 'identity.dart';
 import 'protocol.dart';
 import 'ring_client.dart';
@@ -46,8 +47,7 @@ class RingController extends ChangeNotifier {
   bool liveRunning = false;
   bool syncing = false;
   String? message;
-  final List<Record> records = [];
-  int? lastIndex;
+  final List<Record> records = []; // sorted by timestamp
 
   /// Demo mode (lib/demo.dart): generated readings, no Bluetooth. Never set in a normal build.
   bool demo = false;
@@ -78,16 +78,12 @@ class RingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load the stored history for the current ring; the newest stored index is where the next sync resumes.
+  /// Load the stored history for the current ring; the newest stored record is where the next sync resumes.
   Future<void> _openStore() async {
     _store = await RecordStore.open(ringName!);
     records
       ..clear()
-      ..addAll(await _store!.load())
-      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    lastIndex = records.isEmpty
-        ? null
-        : records.map((r) => r.index).reduce((a, b) => a > b ? a : b);
+      ..addAll(await _store!.load());
   }
 
   static Future<bool> ensurePermissions() async {
@@ -207,22 +203,14 @@ class RingController extends ChangeNotifier {
     try {
       final (first, last) = await c.historyBounds();
       if (last != null) {
-        // First sync: everything the ring still holds. After that, only what's new. If the ring's index went
-        // backwards (it was reset), start again from its oldest record.
-        final resume = lastIndex != null && lastIndex! <= last
-            ? lastIndex! + 1
-            : null;
-        final start = resume ?? (first ?? 0);
-        if (start <= last) {
-          final got = await c.records(start);
-          records
-            ..addAll(got)
-            ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-          if (got.isNotEmpty) {
-            lastIndex = got.map((r) => r.index).reduce((a, b) => a > b ? a : b);
-            await _store?.append(got);
-          }
-        }
+        final got = await fetchHistory(
+          newest: records.lastOrNull,
+          first: first,
+          last: last,
+          request: c.records,
+        );
+        final added = mergeRecords(records, got);
+        if (added.isNotEmpty) await _store?.append(added);
       }
     } catch (e) {
       message = 'Sync failed (${errorKind(e)}).';
