@@ -1,5 +1,5 @@
-// Writes ring readings to Health Connect, so other apps can use them. Untested. Not offered on iOS: Apple Health needs
-// an entitlement this project doesn't have yet.
+// Writes ring readings to Health Connect, so other apps can use them. Untested. Not offered on iOS: Apple Health
+// stays off until it has been tried on a device.
 // Write-only: Loophole never reads other apps' health data. No breathing rate: the byte that might hold it isn't
 // understood (notes/protocol.md).
 import 'package:health/health.dart';
@@ -80,6 +80,8 @@ class HealthExport {
         }
       } on Exception {
         skipped++; // one bad point shouldn't stop the export
+      } on ArgumentError {
+        skipped++; // a type the package won't write this way
       }
     }
 
