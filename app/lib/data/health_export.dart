@@ -1,5 +1,5 @@
-// Writes ring readings to Health Connect, so other apps can use them. Untested. Not offered on iOS: Apple Health needs
-// an entitlement this project doesn't have yet.
+// Writes ring readings to Health Connect, so other apps can use them. Untested. Not offered on iOS: Apple Health
+// stays off until it has been tried on a device.
 // Write-only: Loophole never reads other apps' health data. No breathing rate: the byte that might hold it isn't
 // understood (notes/protocol.md).
 import 'package:health/health.dart';
@@ -17,9 +17,9 @@ const healthTypes = [
 ];
 
 class HealthExport {
-  HealthExport(this.ringName);
+  HealthExport(this.ringName, {Health? health}) : _health = health ?? Health();
   final String ringName;
-  final _health = Health();
+  final Health _health;
   bool _configured = false;
 
   String get _key => 'healthExportedUntil_$ringName';
@@ -54,7 +54,8 @@ class HealthExport {
         false;
   }
 
-  /// Write everything newer than the last export. Returns (written, skipped) data points.
+  /// Write everything newer than the last export. Returns (written, skipped) data points. If all were skipped, the
+  /// next export tries them again; otherwise the skipped ones are left out for good.
   Future<(int, int)> export(List<Record> records) async {
     await _configure();
     final prefs = await SharedPreferences.getInstance();
@@ -77,6 +78,8 @@ class HealthExport {
           endTime: end ?? start,
         )) {
           n++;
+        } else {
+          skipped++; // Health Connect refused the value, or the permission is missing
         }
       } on Exception {
         skipped++; // one bad point shouldn't stop the export
@@ -137,7 +140,7 @@ class HealthExport {
         );
       }
     }
-    await prefs.setInt(_key, fresh.last.timestamp);
+    if (n > 0 || skipped == 0) await prefs.setInt(_key, fresh.last.timestamp);
     return (n, skipped);
   }
 }
