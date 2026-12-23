@@ -25,8 +25,8 @@ import 'frames.dart';
 const _secret = 'invented error detail';
 
 class _FakeRing extends Fake implements RingClient {
-  _FakeRing({this.version, this.serialNumber});
-  final String? version, serialNumber;
+  _FakeRing({this.version, this.sn});
+  final String? version, sn;
 
   /// Everything the app asked for, in order.
   final sent = <String>[];
@@ -74,7 +74,7 @@ class _FakeRing extends Fake implements RingClient {
   @override
   Future<String?> firmware() async => version;
   @override
-  Future<String?> serial() => lateSerial?.future ?? Future.value(serialNumber);
+  Future<String?> serial() => lateSerial?.future ?? Future.value(sn);
 
   @override
   Future<(int?, int?)> historyBounds() async {
@@ -161,7 +161,7 @@ void main() {
   group('forget', () {
     test('clears everything but the stored readings', () async {
       final store = _MemoryStore()..kept.add(_record(1));
-      final fake = _FakeRing(version: '1.2.3', serialNumber: 'zz-ZZ09-fake');
+      final fake = _FakeRing(version: '1.2.3', sn: 'zz-ZZ09-fake');
       final ring = _controller({'a': fake}, {'first': store});
       await ring.choose(_a);
       await _settle();
@@ -263,8 +263,8 @@ void main() {
 
   group('changing rings', () {
     test('the second ring shows its own details', () async {
-      final a = _FakeRing(version: '1.1.1', serialNumber: 'zz-YY08-fake');
-      final b = _FakeRing(version: '2.2.2', serialNumber: 'zz-ZZ12-fake');
+      final a = _FakeRing(version: '1.1.1', sn: 'zz-YY08-fake');
+      final b = _FakeRing(version: '2.2.2', sn: 'zz-ZZ12-fake');
       final ring = _controller({'a': a, 'b': b});
       await ring.choose(_a);
       await _settle();
