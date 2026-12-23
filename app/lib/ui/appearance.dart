@@ -1,6 +1,6 @@
 // Light or dark, both in the brand palette. There is no "use system colours" option (design.md 1e.4): until the
 // person picks one, the app starts in whichever of the two the phone is in.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Appearance extends ValueNotifier<Brightness?> {

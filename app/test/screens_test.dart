@@ -2,7 +2,7 @@
 // A layout overflow or a thrown error fails the test. It proves the screens build, not that they look right.
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loophole/ui/components.dart';

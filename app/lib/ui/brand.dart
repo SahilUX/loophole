@@ -2,8 +2,8 @@
 // Tokens, the two themes and the type scale. Components live in components.dart.
 // Rules (docs/redesign-2026.md; sahilsaleem.com design.md 1e and 1f): #111 text on amber or lime, never white;
 // amber is never text on white; primary buttons are ink; no colour per metric.
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 abstract final class Brand {
