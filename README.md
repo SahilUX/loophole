@@ -120,6 +120,8 @@ The first two need no packages and also work on a downloaded copy; `mutation_che
 
 The [Gadgetbridge](https://gadgetbridge.org/) project documented this ring before I did. These facts come from its [Ultrahuman protocol page](https://gadgetbridge.org/internals/specifics/ultrahuman-protocol/) or its Ultrahuman support, by Thomas Kuehne and the Gadgetbridge contributors: the services, commands `02`, `04`, `05`, `07`, `08`, `59`, `70`, `72`, `74`, `98`, `d1` and `d2`, the history record's size and many of its fields, and bytes 0, 5 and 6 of the battery state. Gadgetbridge and its documentation are licensed under AGPL-3.0. I didn't copy its code, text or example data.
 
+[OpenStrap](https://github.com/OpenStrap) reads this ring too. The note that the record index wraps, and the other readings of some history bytes listed in `notes/protocol.md`, come from its [app](https://github.com/OpenStrap/edge) and [protocol package](https://github.com/OpenStrap/protocol), both AGPL-3.0. I didn't copy its code or text either.
+
 ## Third-party licences
 
 The Dart packages are MIT, BSD or Apache-2.0. The native Android and iOS libraries are Apache-2.0, BSD-3-Clause, MIT or CC0 by their published metadata, which I read for every Android library in the release build (two inherit it from a parent project). The Archivo font is under the SIL Open Font License 1.1. The app's About page, opened from the Ring page, has an Open-source licences entry that should list them all. This is my reading, not legal advice.
