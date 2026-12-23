@@ -161,7 +161,7 @@ void main() {
   group('forget', () {
     test('clears everything but the stored readings', () async {
       final store = _MemoryStore()..kept.add(_record(1));
-      final fake = _FakeRing(version: '1.2.3', serialNumber: 'X-ZZ09-X');
+      final fake = _FakeRing(version: '1.2.3', serialNumber: 'zz-ZZ09-fake');
       final ring = _controller({'a': fake}, {'first': store});
       await ring.choose(_a);
       await _settle();
@@ -263,8 +263,8 @@ void main() {
 
   group('changing rings', () {
     test('the second ring shows its own details', () async {
-      final a = _FakeRing(version: '1.1.1', serialNumber: 'X-YY08-X');
-      final b = _FakeRing(version: '2.2.2', serialNumber: 'X-ZZ12-X');
+      final a = _FakeRing(version: '1.1.1', serialNumber: 'zz-YY08-fake');
+      final b = _FakeRing(version: '2.2.2', serialNumber: 'zz-ZZ12-fake');
       final ring = _controller({'a': a, 'b': b});
       await ring.choose(_a);
       await _settle();
@@ -365,7 +365,7 @@ void main() {
       await ring.forget();
       await ring.choose(_b);
       await _settle();
-      a.lateSerial!.complete('X-YY08-X');
+      a.lateSerial!.complete('zz-YY08-fake');
       await _settle();
       expect(ring.identity, isNull);
       await ring.forget();
