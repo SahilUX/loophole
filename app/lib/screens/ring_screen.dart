@@ -12,6 +12,7 @@ import '../ui/battery_sheet.dart';
 import '../ui/brand.dart';
 import '../ui/charts.dart';
 import '../ui/components.dart';
+import '../ui/haptics.dart';
 import '../ui/page.dart';
 import 'about_sheet.dart';
 import 'today_screen.dart' show LinkChip;
@@ -71,7 +72,17 @@ class RingScreen extends StatelessWidget {
       confirm: 'Forget',
       icon: Icons.link_off,
     );
-    if (ok) await ring.forget();
+    if (!ok) return;
+    Haptics.warning();
+    await ring.forget();
+  }
+
+  Future<void> _setMode(BatteryMode mode) async {
+    if (await ring.setMode(mode) == false) Haptics.error();
+  }
+
+  Future<void> _setSpo2(bool on) async {
+    if (await ring.setSpo2(on) == false) Haptics.error();
   }
 
   @override
@@ -151,7 +162,7 @@ class RingScreen extends StatelessWidget {
             labels: const ['Turbo', 'Chill', 'Critical'],
             selected: ring.mode,
             expand: true,
-            onChanged: connected ? ring.setMode : null,
+            onChanged: connected ? _setMode : null,
           ),
           const SizedBox(height: 10),
           Text(
@@ -167,9 +178,7 @@ class RingScreen extends StatelessWidget {
                 title: 'Blood oxygen (SpO2)',
                 subtitle: 'Sends the command Gadgetbridge uses for SpO2 sensing. Untested here.',
                 value: ring.spo2On ?? false,
-                onChanged: connected && ring.spo2On != null
-                    ? ring.setSpo2
-                    : null,
+                onChanged: connected && ring.spo2On != null ? _setSpo2 : null,
               ),
               // Apple Health needs an entitlement this project doesn't have yet.
               if (Platform.isAndroid)
