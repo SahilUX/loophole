@@ -25,7 +25,9 @@ import 'frames.dart';
 const _secret = 'invented error detail';
 
 class _FakeRing extends Fake implements RingClient {
-  _FakeRing({this.version, this.sn});
+  _FakeRing({this.deviceId = 'a', this.version, this.sn});
+  @override
+  final String deviceId;
   final String? version, sn;
 
   /// Everything the app asked for, in order.
@@ -33,6 +35,11 @@ class _FakeRing extends Fake implements RingClient {
 
   /// Commands that get no answer.
   final silent = <String>{};
+
+  /// Commands the ring says no to.
+  final refused = <String>{};
+
+  final breathing = StreamController<BreathSample>.broadcast();
 
   (int?, int?) bounds = (null, null);
   Future<List<Record>> history = Future.value(const []);
@@ -47,8 +54,11 @@ class _FakeRing extends Fake implements RingClient {
   Future<bool> _ask(String command) async {
     sent.add(command);
     if (silent.contains(command)) throw TimeoutException(_secret);
-    return true;
+    return !refused.contains(command);
   }
+
+  /// The link drops by itself.
+  void drop() => _gone.complete();
 
   @override
   Future<void> get disconnected => _gone.future;
@@ -63,7 +73,7 @@ class _FakeRing extends Fake implements RingClient {
   @override
   Stream<LiveHr> get liveHr => const Stream.empty();
   @override
-  Stream<BreathSample> get breath => const Stream.empty();
+  Stream<BreathSample> get breath => breathing.stream;
 
   // No battery reading: one would make the controller draw the home screen widget.
   @override
@@ -94,7 +104,7 @@ class _FakeRing extends Fake implements RingClient {
   @override
   Future<bool> startLiveHr() => _ask('live start');
   @override
-  Future<void> stopLiveHr() async => sent.add('live stop');
+  Future<bool> stopLiveHr() => _ask('live stop');
   @override
   Future<bool> startBreath() => _ask('breath start');
   @override
@@ -268,7 +278,11 @@ void main() {
   group('changing rings', () {
     test('the second ring shows its own details', () async {
       final a = _FakeRing(version: '1.1.1', sn: 'zz-YY08-fake');
-      final b = _FakeRing(version: '2.2.2', sn: 'zz-ZZ12-fake');
+      final b = _FakeRing(
+        deviceId: 'b',
+        version: '2.2.2',
+        sn: 'zz-ZZ12-fake',
+      );
       final ring = _controller({'a': a, 'b': b});
       await ring.choose(_a);
       await _settle();
@@ -282,7 +296,7 @@ void main() {
     });
 
     test('the old connection loop leaves the new ring alone', () async {
-      final a = _FakeRing(), b = _FakeRing();
+      final a = _FakeRing(), b = _FakeRing(deviceId: 'b');
       final asked = <String>[];
       final ring = RingController(
         connectRing: (id, name) async {
@@ -307,7 +321,7 @@ void main() {
     });
 
     test('a connection that arrives after forget is closed', () async {
-      final a = _FakeRing(), b = _FakeRing();
+      final a = _FakeRing(), b = _FakeRing(deviceId: 'b');
       final slow = Completer<RingClient>();
       final ring = RingController(
         connectRing: (id, name) => id == 'a' ? slow.future : Future.value(b),
@@ -345,7 +359,10 @@ void main() {
         ..bounds = (1, 2)
         ..history = reply.future;
       final stores = <String, _MemoryStore>{};
-      final ring = _controller({'a': a, 'b': _FakeRing()}, stores);
+      final ring = _controller({
+        'a': a,
+        'b': _FakeRing(deviceId: 'b'),
+      }, stores);
       await ring.choose(_a);
       await _settle();
       expect(ring.syncing, isTrue);
@@ -363,7 +380,7 @@ void main() {
 
     test('a late serial number is not shown for the new ring', () async {
       final a = _FakeRing()..lateSerial = Completer<String?>();
-      final ring = _controller({'a': a, 'b': _FakeRing()});
+      final ring = _controller({'a': a, 'b': _FakeRing(deviceId: 'b')});
       await ring.choose(_a);
       await _settle();
       await ring.forget();
@@ -431,6 +448,229 @@ void main() {
       await ring.forget();
       expect(fake.count('breath stop'), 2);
       expect(fake.closed, isTrue);
+    });
+  });
+
+  for (final sensor in ['live', 'breath']) {
+    group('a $sensor stop', () {
+      Future<void> start(RingController ring) => sensor == 'live'
+          ? ring.startLiveHr()
+          : ring.startBreath(const Duration(minutes: 1));
+      Future<void> stop(RingController ring) =>
+          sensor == 'live' ? ring.stopLiveHr() : ring.stopBreath();
+      bool running(RingController ring) =>
+          sensor == 'live' ? ring.liveRunning : ring.breathRunning;
+
+      /// Connects to each of [links] in turn.
+      RingController inTurn(List<Future<RingClient>> links) => RingController(
+        connectRing: (id, name) => links.removeAt(0),
+        openStore: (name) async => _MemoryStore(),
+      );
+
+      for (final answer in ['refused', 'silent']) {
+        test('$answer: says so, and the next sync sends it again', () async {
+          final fake = _FakeRing();
+          final deaf = answer == 'refused' ? fake.refused : fake.silent;
+          final ring = _controller({'a': fake});
+          await ring.choose(_a);
+          await _settle();
+          await start(ring);
+          await ring.sync();
+          expect(fake.count('$sensor stop'), 0);
+          deaf.add('$sensor stop');
+          await stop(ring);
+          expect(running(ring), isFalse);
+          expect(ring.message, contains('didn\'t confirm'));
+          await ring.sync();
+          expect(fake.count('$sensor stop'), 2);
+          expect(ring.message, contains('didn\'t confirm'));
+          deaf.clear();
+          await ring.sync();
+          expect(fake.count('$sensor stop'), 3);
+          expect(ring.message, isNull);
+          await ring.sync();
+          await ring.forget();
+          expect(fake.count('$sensor stop'), 3);
+        });
+      }
+
+      test('missed by a dropped link goes to the same ring later', () async {
+        final first = _FakeRing(), second = _FakeRing();
+        final ring = inTurn([Future.value(first), Future.value(second)]);
+        await ring.choose(_a);
+        await _settle();
+        await start(ring);
+        first.drop();
+        await _settle();
+        expect(ring.client, isNull);
+        await ring.forget();
+        await ring.choose(_a);
+        await _settle();
+        expect(second.sent.first, '$sensor stop');
+        expect(second.count('$sensor stop'), 1);
+        await ring.forget();
+        expect(second.count('$sensor stop'), 1);
+      });
+
+      test('goes out on a connection that arrives after forget', () async {
+        final first = _FakeRing(), second = _FakeRing();
+        final slow = Completer<RingClient>();
+        final ring = inTurn([Future.value(first), slow.future]);
+        await ring.choose(_a);
+        await _settle();
+        await start(ring);
+        first.silent.add('$sensor stop');
+        await ring.forget();
+        expect(first.closed, isTrue);
+        expect(ring.message, isNull);
+        await ring.choose(_a);
+        await ring.forget();
+        slow.complete(second);
+        await _settle();
+        expect(second.sent, ['$sensor stop', 'disconnect']);
+        expect(ring.client, isNull);
+      });
+
+      test('is not sent to another ring', () async {
+        final a = _FakeRing()..silent.add('$sensor stop');
+        final b = _FakeRing(deviceId: 'b');
+        final ring = _controller({'a': a, 'b': b});
+        await ring.choose(_a);
+        await _settle();
+        await start(ring);
+        await ring.forget();
+        await ring.choose(_b);
+        await _settle();
+        expect(b.count('$sensor stop'), 0);
+        await ring.forget();
+      });
+
+      test('is not owed after a refused start', () async {
+        final fake = _FakeRing()..refused.add('$sensor start');
+        final ring = _controller({'a': fake});
+        await ring.choose(_a);
+        await _settle();
+        await start(ring);
+        expect(ring.message, contains('refused'));
+        await ring.forget();
+        expect(fake.count('$sensor stop'), 0);
+      });
+
+      test('a start that works clears the old message', () async {
+        final fake = _FakeRing()..silent.add('$sensor start');
+        final ring = _controller({'a': fake});
+        await ring.choose(_a);
+        await _settle();
+        await start(ring);
+        expect(ring.message, isNotNull);
+        fake.silent.clear();
+        await start(ring);
+        expect(running(ring), isTrue);
+        expect(ring.message, isNull);
+        await ring.forget();
+      });
+
+      test('two starts at once send one', () async {
+        final fake = _FakeRing();
+        final ring = _controller({'a': fake});
+        await ring.choose(_a);
+        await _settle();
+        await Future.wait([start(ring), start(ring)]);
+        expect(fake.count('$sensor start'), 1);
+        expect(running(ring), isTrue);
+        fake.breathing.add(BreathSample(fakeTime, 60, 1, 1, 1, null));
+        await _settle();
+        expect(ring.breathHr, hasLength(sensor == 'breath' ? 1 : 0));
+        await ring.forget();
+      });
+    });
+  }
+
+  test('live heart rate and breathing don\'t start at the same time', () async {
+    const length = Duration(minutes: 1);
+    final fake = _FakeRing();
+    final ring = _controller({'a': fake});
+    await ring.choose(_a);
+    await _settle();
+    await Future.wait([ring.startLiveHr(), ring.startBreath(length)]);
+    expect(fake.count('live start'), 1);
+    expect(fake.count('breath start'), 0);
+    await ring.stopLiveHr();
+    await Future.wait([ring.startBreath(length), ring.startLiveHr()]);
+    expect(fake.count('live start'), 1);
+    expect(fake.count('breath start'), 1);
+    await ring.forget();
+  });
+
+  test('an SpO2 change that works clears the message', () async {
+    final fake = _FakeRing()..silent.add('spo2');
+    final ring = RingController()..client = fake;
+    await ring.setSpo2(true);
+    expect(ring.message, isNotNull);
+    fake.silent.clear();
+    await ring.setSpo2(true);
+    expect(ring.spo2On, isTrue);
+    expect(ring.message, isNull);
+  });
+
+  group('overlapping calls end with the last ring', () {
+    late _FakeRing b;
+    late Map<String, _MemoryStore> stores;
+    late Completer<RecordStore> slowStore;
+    late RingController ring;
+    setUp(() {
+      b = _FakeRing(deviceId: 'b');
+      stores = {
+        'first': _MemoryStore()..kept.add(_record(1)),
+        'second': _MemoryStore()..kept.add(_record(2)),
+      };
+      slowStore = Completer();
+      ring = RingController(
+        connectRing: (id, name) async => id == 'b' ? b : _FakeRing(),
+        openStore: (name) =>
+            name == 'first' ? slowStore.future : Future.value(stores[name]!),
+      );
+    });
+
+    Future<void> expectSecond() async {
+      await _settle();
+      expect(ring.ringId, 'b');
+      expect(ring.ringName, 'second');
+      expect(ring.client, same(b));
+      expect(ring.records.single.index, 2);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('ringId'), 'b');
+      expect(prefs.getString('ringName'), 'second');
+      await ring.forget();
+    }
+
+    test('two choices at once', () async {
+      slowStore.complete(stores['first']!);
+      await Future.wait([ring.choose(_a), ring.choose(_b)]);
+      await expectSecond();
+    });
+
+    test('a choice while the first ring\'s store still opens', () async {
+      final first = ring.choose(_a);
+      await _settle();
+      expect(ring.ringId, 'a');
+      await ring.choose(_b);
+      slowStore.complete(stores['first']!);
+      await first;
+      await expectSecond();
+    });
+
+    test('a choice while the saved ring still loads', () async {
+      SharedPreferences.setMockInitialValues({
+        'ringId': 'a',
+        'ringName': 'first',
+      });
+      final loading = ring.load();
+      await _settle();
+      await ring.choose(_b);
+      slowStore.complete(stores['first']!);
+      await loading;
+      await expectSecond();
     });
   });
 

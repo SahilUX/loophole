@@ -62,7 +62,7 @@ The ring advertises as `UH_` plus 12 hex digits (GB, Log), and on mine they are 
 
 Battery modes are pairs: Turbo is `d4` then `fc`, Chill is `d4` then `fb`, Critical is `d3` (Log, from switching modes in the official app).
 
-Loophole sends `74` and `91` again after reconnecting if a stop wasn't acknowledged. It does so to be safe: what the ring does when the link drops is Not kept.
+Loophole sends `74` and `91` again after reconnecting if a stop wasn't acknowledged. The app does the same with `53`, and sends an unacknowledged `53` or `74` again at the next sync. It does so to be safe: what the ring does when the link drops is Not kept.
 
 ### Never sent
 

@@ -226,8 +226,8 @@ class RingClient {
 
   Future<bool> startLiveHr() async =>
       parseReply(await query([Op.liveHrStart])).ok;
-  Future<void> stopLiveHr() async =>
-      query([Op.liveHrStop]).then((_) {}, onError: (_) {});
+  Future<bool> stopLiveHr() async =>
+      parseReply(await query([Op.liveHrStop])).ok;
   Future<bool> startBreath() async =>
       parseReply(await query([Op.breathingStart])).ok;
   Future<bool> stopBreath() async =>
