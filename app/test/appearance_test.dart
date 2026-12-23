@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loophole/demo.dart';
 import 'package:loophole/main.dart';
@@ -58,6 +61,14 @@ Future<String?> _saved() async =>
     (await SharedPreferences.getInstance()).getString('appearance');
 
 void main() {
+  setUpAll(() async {
+    // Real glyph widths: the test font draws every character as a square as wide as it is tall.
+    final archivo = File('assets/fonts/Archivo.ttf').readAsBytes();
+    await (FontLoader(
+      'Archivo',
+    )..addFont(archivo.then((b) => ByteData.sublistView(b)))).load();
+  });
+
   testWidgets('System is selected until a choice, and follows the phone live', (
     t,
   ) async {

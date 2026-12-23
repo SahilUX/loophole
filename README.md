@@ -83,7 +83,7 @@ The icon's source is `docs/app-icon/icon.svg` (repository root). `docs/app-icon/
 - Today: experimental recovery score from personal baselines, live heart rate, battery, steps, worn time, and guided breathing
 - Sleep: overnight estimate with a still/restless timeline, heart rate and HRV charts, and night history
 - Trends: 7 and 30 days of lowest heart rate, HRV, skin temperature, sleep and steps
-- Ring: the one settings page. Battery details, battery modes, SpO2 sensing, light or dark, the ring's activity log, CSV export, writing readings to Health Connect (Android) and About
+- Ring: the one settings page. Battery details, battery modes, SpO2 sensing, system, light or dark, the ring's activity log, CSV export, writing readings to Health Connect (Android) and About
 
 The look follows the 2026 redesign in `docs/redesign-2026.md`, with each platform's own navigation: the iOS tab bar and large titles on iPhone and iPad, Material's navigation bar and large app bar on Android. The type is Archivo, bundled in the app under the SIL Open Font License.
 
