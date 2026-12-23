@@ -28,8 +28,7 @@ def glyph(size: int, ring: str) -> Image.Image:
     def disc(x: float, y: float, r: float, colour: str) -> None:
         draw.ellipse([(v - 16) * k for v in (x - r, y - r, x + r, y + r)], fill=colour)
 
-    # Transparent pixels in the ring's own colour, so the edges don't darken when scaled down.
-    img = Image.new("RGBA", (big, big), ring + "00")
+    img = Image.new("RGBA", (big, big))
     draw = ImageDraw.Draw(img)
     start, sweep = -math.pi / 4 + 0.03, math.pi * 2 - 0.85
     outer = 22 + 6.5 / 2
