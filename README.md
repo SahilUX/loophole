@@ -118,7 +118,9 @@ The first two need no packages and also work on a downloaded copy; `mutation_che
 
 ## Credit
 
-The [Gadgetbridge](https://gadgetbridge.org/) project documented this ring before I did. These facts come from its [Ultrahuman protocol page](https://gadgetbridge.org/internals/specifics/ultrahuman-protocol/) or its Ultrahuman support, by Thomas Kuehne and the Gadgetbridge contributors: the services, commands `02`, `04`, `05`, `07`, `08`, `59`, `70`, `72`, `74`, `98`, `d1` and `d2`, the history record's size and many of its fields, and bytes 0, 5 and 6 of the battery state. Gadgetbridge and its documentation are licensed under AGPL-3.0. I didn't copy its code, text or example data.
+The [Gadgetbridge](https://gadgetbridge.org/) project documented this ring before I did. These facts come from its [Ultrahuman protocol page](https://gadgetbridge.org/internals/specifics/ultrahuman-protocol/) or its Ultrahuman support, by Thomas Kuehne and the Gadgetbridge contributors: the services, commands `02`, `04`, `05`, `07`, `08`, `59`, `62`, `64`, `70`, `72`, `74`, `98`, `d1` and `d2`, the history record's size and many of its fields, the record type values, the index restart after a soft reset, and bytes 0, 5 and 6 of the battery state. Gadgetbridge and its documentation are licensed under AGPL-3.0. I didn't copy its code, text or example data.
+
+[OpenStrap](https://github.com/OpenStrap) is building support for this ring too. Its protocol file says its decoders haven't been checked against a real capture. The note that the record index wraps, and the other readings of some history bytes listed in `notes/protocol.md`, come from its [app](https://github.com/OpenStrap/edge) and [protocol package](https://github.com/OpenStrap/protocol), both AGPL-3.0. I didn't copy its code or text either.
 
 ## Third-party licences
 
