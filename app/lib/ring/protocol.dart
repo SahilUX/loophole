@@ -174,6 +174,16 @@ int? parseIndex(Uint8List raw) {
   return _u16(r.data, 0);
 }
 
+/// Index to ask [Op.history] for: [resume], the newest record we have, while the ring still holds that index, else the
+/// ring's oldest. Modulo 65536, because the u16 index may wrap. The known record is asked for again on purpose: its
+/// timestamp shows whether the ring was reset.
+int historyResume(int? first, int last, int? resume) {
+  final oldest = first ?? 0;
+  if (resume == null) return oldest;
+  final held = ((resume - oldest) & 0xFFFF) <= ((last - oldest) & 0xFFFF);
+  return held ? resume : oldest;
+}
+
 /// Battery and charging state pushed on [stateChar].
 class BatteryState {
   BatteryState({
