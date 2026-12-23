@@ -1,6 +1,9 @@
-// Demo mode for screenshots and design checks on a simulator, where there is no ring and no Bluetooth.
-// Off unless the app is built with --dart-define=LOOPHOLE_DEMO=true. Every reading here is generated from a
-// fixed seed: none of it comes from a real ring, and nothing is stored or sent.
+// Generated readings, from a fixed seed: none of them comes from a real ring, and nothing is stored or sent.
+// Two things use them:
+// - "Try with sample data" on the pairing page of every build. It lasts until the person leaves it or the app
+//   restarts.
+// - Demo builds (--dart-define=LOOPHOLE_DEMO=true), for screenshots and design checks on a simulator, which
+//   start with them and never use Bluetooth.
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +13,7 @@ import 'ring/identity.dart';
 import 'ring/protocol.dart';
 import 'ring/ring_controller.dart';
 
+/// A demo build. False in the shipped app, also while it shows sample data ([RingController.demo]).
 const kDemo = bool.fromEnvironment('LOOPHOLE_DEMO');
 
 /// Which state to show: `full` (three weeks of nights), `learning` (two nights), `empty` (a new ring),
@@ -31,7 +35,7 @@ void seedDemo(RingController ring, {String? scene}) {
   scene ??= demoScene;
   if (scene.startsWith('pair')) return;
   ring
-    ..demo = true
+    ..enterDemo()
     ..ringId = 'demo'
     ..ringName = 'demo'
     ..link = scene == 'lost' ? LinkState.connecting : LinkState.connected
@@ -42,8 +46,6 @@ void seedDemo(RingController ring, {String? scene}) {
     ..identity = RingIdentity(finishCode: 'XX', size: 10)
     ..mode = BatteryMode.chill
     ..spo2On = false;
-  ring.records.clear(); // seeding twice (forget, then pair again) must not double the readings
-  ring.battery.clear();
   if (scene != 'lost') {
     ring.state = BatteryState(
       batteryPct: 72,

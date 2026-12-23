@@ -119,6 +119,7 @@ class TodayScreen extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 LinkChip(link: ring.link),
+                if (ring.sampleMode) const StatusChip('Sample data'),
                 Text(
                   ring.records.isEmpty
                       ? 'No readings yet'

@@ -14,9 +14,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _pump(
   WidgetTester t, {
-  required String scene,
+  String scene = 'full',
   required Brightness b,
   Size size = const Size(393, 852),
+  RingController? paired,
 }) async {
   SharedPreferences.setMockInitialValues({});
   t.view.physicalSize = size * 3;
@@ -24,8 +25,8 @@ Future<void> _pump(
   t.platformDispatcher.platformBrightnessTestValue = b;
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
-  final ring = RingController();
-  seedDemo(ring, scene: scene);
+  final ring = paired ?? RingController();
+  if (paired == null) seedDemo(ring, scene: scene);
   await t.pumpWidget(LoopholeApp(ring: ring, appearance: Appearance()));
   await t.pump(const Duration(milliseconds: 300));
 }
@@ -115,6 +116,25 @@ void main() {
           await _visit(t, find.text('Open-source licences'));
           await _back(t);
           await _settle(t);
+          await t.ensureVisible(find.text('Leave sample data'));
+          await _settle(t);
+        },
+      );
+
+      testWidgets(
+        'forgetting a ring asks first: ${b.name}, $size',
+        variant: TargetPlatformVariant(const {
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
+        (t) async {
+          final ring = RingController()
+            ..ringId = 'a'
+            ..ringName = 'first';
+          await _pump(t, b: b, size: size, paired: ring);
+          await t.tap(find.text('Ring').last);
+          await _settle(t);
+          expect(find.text('Leave sample data'), findsNothing);
           await t.ensureVisible(find.text('Forget this ring'));
           await _settle(t);
           await t.tap(find.text('Forget this ring'));
@@ -122,6 +142,7 @@ void main() {
           expect(find.text('Forget this ring?'), findsOneWidget);
           await t.tap(find.text('Cancel'));
           await _settle(t);
+          expect(ring.ringId, 'a');
         },
       );
     }

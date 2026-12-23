@@ -28,6 +28,8 @@ class RingScreen extends StatelessWidget {
     BatteryMode.critical: 'Critical on. The ring may refuse live heart rate.',
   };
 
+  static const _sampleOff = 'Off with sample data';
+
   Future<void> _export(BuildContext context) async {
     final dir = await getTemporaryDirectory();
     final f = File('${dir.path}/loophole-export.csv');
@@ -80,6 +82,7 @@ class RingScreen extends StatelessWidget {
         final c = context.brand;
         final s = ring.state;
         final connected = ring.connected;
+        final sample = ring.sampleMode;
         final id = ring.identity;
         final details = [
           if (id?.finishCode != null) 'Finish ${id!.finishCode}',
@@ -93,7 +96,7 @@ class RingScreen extends StatelessWidget {
           PressFill(
             label: s == null
                 ? 'Ring battery details'
-                : 'Ring battery details: ${s.batteryPct}%, ${ring.batteryEstimate.label}, ${ring.link.name}',
+                : 'Ring battery details: ${s.batteryPct}%, ${ring.batteryEstimate.label}, ${ring.link.name}${sample ? ', sample data' : ''}',
             onTap: () => showBatterySheet(context, ring),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -116,7 +119,14 @@ class RingScreen extends StatelessWidget {
                           style: Txt.display(30, color: c.ink),
                         ),
                         const SizedBox(height: 10),
-                        LinkChip(link: ring.link),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 6,
+                          children: [
+                            LinkChip(link: ring.link),
+                            if (sample) const StatusChip('Sample data'),
+                          ],
+                        ),
                         const SizedBox(height: 10),
                         Text(
                           details.isEmpty
@@ -165,18 +175,20 @@ class RingScreen extends StatelessWidget {
               if (Platform.isAndroid)
                 SwitchRow(
                   title: 'Health Connect',
-                  subtitle: ring.healthStatus ?? 'Writes heart rate, HRV, SpO2, steps and sleep, for other apps to use. Untested.',
-                  value: ring.healthOn,
-                  onChanged: ring.setHealth,
+                  subtitle: sample ? _sampleOff : ring.healthStatus ?? 'Writes heart rate, HRV, SpO2, steps and sleep, for other apps to use. Untested.',
+                  value: !sample && ring.healthOn,
+                  onChanged: sample ? null : ring.setHealth,
                 ),
               if (Platform.isAndroid)
                 SwitchRow(
                   title: 'Run in the background',
-                  subtitle: ring.backgroundAllowed == true
+                  subtitle: sample
+                      ? _sampleOff
+                      : ring.backgroundAllowed == true
                       ? 'Allowed by Android. Syncing overnight is untested.'
                       : 'Ask Android to let Loophole run with the screen off. Untested overnight.',
-                  value: ring.backgroundAllowed ?? false,
-                  onChanged: ring.backgroundAllowed == true
+                  value: !sample && (ring.backgroundAllowed ?? false),
+                  onChanged: sample || ring.backgroundAllowed == true
                       ? null
                       : (_) => ring.allowBackground(),
                 ),
@@ -210,16 +222,19 @@ class RingScreen extends StatelessWidget {
               ListRow(
                 leading: Icons.ios_share,
                 title: 'Export my data',
-                subtitle: ring.records.isEmpty
+                subtitle: sample
+                    ? _sampleOff
+                    : ring.records.isEmpty
                     ? 'No readings yet'
                     : '${ring.records.length} readings as a CSV file',
-                enabled: ring.records.isNotEmpty,
+                enabled: !sample && ring.records.isNotEmpty,
                 onTap: () => _export(context),
               ),
               if (Platform.isAndroid)
                 ListRow(
                   leading: Icons.widgets_outlined,
                   title: 'Add the home screen widget',
+                  enabled: !sample,
                   onTap: () async {
                     await ring.updateWidget(force: true);
                     await HomeWidget.requestPinWidget(
@@ -247,11 +262,18 @@ class RingScreen extends StatelessWidget {
             style: Txt.meta(color: c.mute),
           ),
           const SizedBox(height: 40),
-          DestructiveButton(
-            'Forget this ring',
-            icon: Icons.link_off,
-            onPressed: () => _forget(context),
-          ),
+          if (sample)
+            PrimaryButton(
+              'Leave sample data',
+              icon: Icons.logout,
+              onPressed: ring.leaveDemo,
+            )
+          else
+            DestructiveButton(
+              'Forget this ring',
+              icon: Icons.link_off,
+              onPressed: () => _forget(context),
+            ),
         ];
 
         return BrandPage(
