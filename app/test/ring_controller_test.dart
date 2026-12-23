@@ -278,11 +278,7 @@ void main() {
   group('changing rings', () {
     test('the second ring shows its own details', () async {
       final a = _FakeRing(version: '1.1.1', sn: 'zz-YY08-fake');
-      final b = _FakeRing(
-        deviceId: 'b',
-        version: '2.2.2',
-        sn: 'zz-ZZ12-fake',
-      );
+      final b = _FakeRing(deviceId: 'b', version: '2.2.2', sn: 'zz-ZZ12-fake');
       final ring = _controller({'a': a, 'b': b});
       await ring.choose(_a);
       await _settle();
@@ -359,10 +355,7 @@ void main() {
         ..bounds = (1, 2)
         ..history = reply.future;
       final stores = <String, _MemoryStore>{};
-      final ring = _controller({
-        'a': a,
-        'b': _FakeRing(deviceId: 'b'),
-      }, stores);
+      final ring = _controller({'a': a, 'b': _FakeRing(deviceId: 'b')}, stores);
       await ring.choose(_a);
       await _settle();
       expect(ring.syncing, isTrue);
