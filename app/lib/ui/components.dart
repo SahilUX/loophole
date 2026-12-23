@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'brand.dart';
+import 'haptics.dart';
 
 const gutter = 20.0;
 
@@ -805,7 +806,13 @@ class SwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.brand;
-    final change = onChanged;
+    final changed = onChanged;
+    final change = changed == null
+        ? null
+        : (bool v) {
+            Haptics.toggle();
+            changed(v);
+          };
     return MergeSemantics(
       child: Opacity(
         opacity: change == null ? 0.4 : 1,
@@ -866,7 +873,13 @@ class Segmented<T> extends StatelessWidget {
     final reduce = MediaQuery.disableAnimationsOf(context);
     Widget seg(int i) {
       final on = values[i] == selected;
-      final change = onChanged;
+      final changed = onChanged;
+      final change = changed == null
+          ? null
+          : () {
+              if (!on) Haptics.selection();
+              changed(values[i]);
+            };
       return Semantics(
         selected: on,
         button: true,
@@ -878,14 +891,14 @@ class Segmented<T> extends StatelessWidget {
             actions: {
               ActivateIntent: CallbackAction<ActivateIntent>(
                 onInvoke: (_) {
-                  change?.call(values[i]);
+                  change?.call();
                   return null;
                 },
               ),
             },
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: change == null ? null : () => change(values[i]),
+              onTap: change,
               child: AnimatedContainer(
                 duration: reduce
                     ? Duration.zero
@@ -1343,6 +1356,13 @@ class DateStepper extends StatelessWidget {
   final String label, backLabel, nextLabel;
   final VoidCallback? onBack, onNext;
 
+  static VoidCallback? _step(VoidCallback? step) => step == null
+      ? null
+      : () {
+          Haptics.selection();
+          step();
+        };
+
   @override
   Widget build(BuildContext context) {
     final c = context.brand;
@@ -1350,7 +1370,7 @@ class DateStepper extends StatelessWidget {
       children: [
         IconButton(
           tooltip: backLabel,
-          onPressed: onBack,
+          onPressed: _step(onBack),
           icon: Icon(
             Icons.chevron_left,
             color: onBack == null ? c.mute : c.ink,
@@ -1368,7 +1388,7 @@ class DateStepper extends StatelessWidget {
         ),
         IconButton(
           tooltip: nextLabel,
-          onPressed: onNext,
+          onPressed: _step(onNext),
           icon: Icon(
             Icons.chevron_right,
             color: onNext == null ? c.mute : c.ink,
