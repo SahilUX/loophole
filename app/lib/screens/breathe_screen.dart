@@ -124,6 +124,10 @@ class _BreatheState extends State<_Breathe>
                   10;
         return Column(
           children: [
+            if (ring.connected && ring.message != null) ...[
+              ErrorBox(ring.message!),
+              const SizedBox(height: 16),
+            ],
             const SizedBox(height: 12),
             SizedBox(
               height: 300,

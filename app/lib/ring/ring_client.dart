@@ -16,7 +16,7 @@ class FoundRing {
   final int rssi;
 }
 
-/// Scan for advertising rings (`UH_` + 12 hex digits). A ring connected to another phone may not show.
+/// Scan for advertising rings (any name starting with `UH_`). A ring connected to another phone may not show.
 Stream<FoundRing> scanRings() => ble
     .scanForDevices(
       withServices: const [],
@@ -77,9 +77,14 @@ class RingClient {
               ready.isCompleted ? null : ready.completeError(e),
         );
     client = RingClient._(deviceId, name, conn);
-    await ready.future;
-    await ble.discoverAllServices(deviceId);
-    await client._subscribe();
+    try {
+      await ready.future;
+      await ble.discoverAllServices(deviceId);
+      await client._subscribe();
+    } catch (_) {
+      await client.disconnect();
+      rethrow;
+    }
     return client;
   }
 
@@ -126,6 +131,8 @@ class RingClient {
       .map(parseBreath);
 
   Future<void> disconnect() async {
+    // The cancelled connection stream can't report this one.
+    if (!_disconnected.isCompleted) _disconnected.complete();
     for (final s in _subs) {
       await s.cancel();
     }
@@ -200,13 +207,15 @@ class RingClient {
     return [for (final pg in pages) ...parseRecords(pg)];
   }
 
-  Future<List<LogEntry>> events() async => decodeEvents(
-    await command(
+  Future<List<LogEntry>> events() async {
+    final pages = await command(
       [Op.eventLog, 0x04, 0, 0],
       untilEnd: true,
       timeout: const Duration(seconds: 4),
-    ),
-  );
+    );
+    if (pages.isEmpty) throw TimeoutException('no reply');
+    return decodeEvents(pages);
+  }
 
   Future<bool> setMode(BatteryMode mode) async {
     for (final op in mode.commands) {
