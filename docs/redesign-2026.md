@@ -161,13 +161,13 @@ The app follows section 1e of the brand's `design.md` (sahilsaleem.com, "Page ru
 2. **Hierarchy.** One hero element or number and a large title. Main content at full weight. Secondary things smaller, muted or one level deeper.
 3. **Lists.** Roomy rows of name, status and one line. Details and actions open on the item's page or a sheet. Adding is a + at the top right.
 4. **Actions by kind.** Edit is an icon beside what it changes. Destructive is alone at the bottom, a filled red button with a trash icon, then a confirm. Neutral is plain text. Never a row of same-looking buttons.
-5. **No "system colours".** Appearance is Light or Dark, both brand. Until you choose, the app follows the phone's light or dark setting, still in brand colours. There is no third option.
+5. **No "system colours".** Appearance is System, Light or Dark, all in brand colours. System follows the phone's light or dark setting, never its colours, and is selected until you choose. (Until 2026-12-24 there were only Light and Dark, with no way back to following the phone.)
 
 Where this proposal and 1e disagree, 1e wins. The build changes three things from the proposal above:
 
 - **Sync is an icon at the top right of Today, not a pinned button.** Today is a dashboard, not a flow, so 1e gives it no pinned CTA. The icon spins while syncing.
 - **The recovery gauge is gone.** The amber block already has the number as its hero, and the gauge said the same thing twice.
-- **Appearance is a Light/Dark control on the Ring page, not a drawer with a "System" choice** (1e.4).
+- **Appearance is a System/Light/Dark control on the Ring page, not a drawer.** System was added on 2026-12-24.
 
 | Page | Hero and title | Pinned CTA | Lists | Actions |
 | --- | --- | --- | --- | --- |

@@ -37,7 +37,7 @@ class LoopholeApp extends StatelessWidget {
         debugShowCheckedModeBanner: !kDemo,
         theme: loopholeTheme(Brightness.light),
         darkTheme: loopholeTheme(Brightness.dark),
-        themeMode: appearance.mode,
+        themeMode: appearance.value,
         home: ListenableBuilder(
           listenable: ring,
           builder: (context, _) => ring.ringId == null
