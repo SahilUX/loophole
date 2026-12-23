@@ -5,7 +5,7 @@
 // red, with an icon that says what happens and a confirm; neutral actions as plain text.
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'brand.dart';
 
