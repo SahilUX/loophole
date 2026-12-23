@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../analysis/daily.dart';
+import '../ring/clock.dart';
 import '../ring/ring_controller.dart';
 import '../ui/battery_sheet.dart';
 import '../ui/brand.dart';
@@ -99,6 +100,8 @@ class TodayScreen extends StatelessWidget {
           onInfo: () => showRecoveryInfo(context),
         );
 
+        final clockNote = clockWarning(ring.clockOffset ?? 0);
+
         return BrandPage(
           title: 'Today',
           maxWidth: 1040,
@@ -134,6 +137,10 @@ class TodayScreen extends StatelessWidget {
                 ring.message!,
                 onRetry: ring.connected ? ring.sync : null,
               ),
+              const SizedBox(height: 16),
+            ],
+            if (clockNote != null) ...[
+              Text(clockNote, style: Txt.body(color: c.mute)),
               const SizedBox(height: 16),
             ],
             if (ring.syncing && ring.records.isEmpty) ...[
