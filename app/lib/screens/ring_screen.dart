@@ -175,9 +175,7 @@ class RingScreen extends StatelessWidget {
               if (Platform.isAndroid)
                 SwitchRow(
                   title: 'Health Connect',
-                  subtitle: sample
-                      ? _sampleOff
-                      : ring.healthStatus ?? 'Writes heart rate, HRV, SpO2, steps and sleep, for other apps to use. Untested.',
+                  subtitle: sample ? _sampleOff : ring.healthStatus ?? 'Writes heart rate, HRV, SpO2, steps and sleep, for other apps to use. Untested.',
                   value: !sample && ring.healthOn,
                   onChanged: sample ? null : ring.setHealth,
                 ),

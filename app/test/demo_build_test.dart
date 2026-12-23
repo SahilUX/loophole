@@ -19,32 +19,30 @@ void main() {
   });
 
   const ready = kDemo && kDemoScene == 'pair-denied';
-  testWidgets(
-    'Allow Bluetooth asks the system for nothing',
-    skip: !ready,
-    (t) async {
-      SharedPreferences.setMockInitialValues({});
-      const channel = MethodChannel('flutter.baseflow.com/permissions/methods');
-      final calls = <MethodCall>[];
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return null;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  testWidgets('Allow Bluetooth asks the system for nothing', skip: !ready, (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('flutter.baseflow.com/permissions/methods');
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-      final ring = RingController();
-      seedDemo(ring);
-      await t.pumpWidget(LoopholeApp(ring: ring, appearance: Appearance()));
-      await t.pump(const Duration(milliseconds: 500));
-      await t.tap(find.widgetWithText(PrimaryButton, 'Allow Bluetooth'));
-      await t.pump();
-      await t.pump(const Duration(seconds: 2));
-      await t.pump(const Duration(milliseconds: 500));
-      expect(find.text('Find your ring'), findsWidgets);
-      expect(find.text('Ring ending 4F2A'), findsOneWidget);
-      expect(calls, isEmpty);
-    },
-  );
+    final ring = RingController();
+    seedDemo(ring);
+    await t.pumpWidget(LoopholeApp(ring: ring, appearance: Appearance()));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.widgetWithText(PrimaryButton, 'Allow Bluetooth'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('Find your ring'), findsWidgets);
+    expect(find.text('Ring ending 4F2A'), findsOneWidget);
+    expect(calls, isEmpty);
+  });
 }
