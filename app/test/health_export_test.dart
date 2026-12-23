@@ -11,6 +11,8 @@ class _FakeHealth extends Fake implements Health {
   _FakeHealth(this.accept);
   bool Function(HealthDataType type, double value) accept;
   final offered = <(HealthDataType, double)>[];
+  final nights = <({DateTime start, DateTime end, String? id})>[];
+  Set<HealthDataType> granted = healthTypes.toSet();
 
   @override
   Future<void> configure() async {}
@@ -27,8 +29,21 @@ class _FakeHealth extends Fake implements Health {
     RecordingMethod recordingMethod = RecordingMethod.automatic,
   }) async {
     offered.add((type, value));
-    return accept(type, value);
+    await Future<void>.delayed(
+      Duration.zero,
+    ); // let another export in, if it can
+    final ok = accept(type, value);
+    if (ok && type == HealthDataType.SLEEP_SESSION) {
+      nights.add((start: startTime, end: endTime!, id: clientRecordId));
+    }
+    return ok;
   }
+
+  @override
+  Future<bool?> hasPermissions(
+    List<HealthDataType> types, {
+    List<HealthDataAccess>? permissions,
+  }) async => types.every(granted.contains);
 }
 
 Record _record(int i, {int hrv = 0}) => Record(
@@ -45,6 +60,31 @@ Record _record(int i, {int hrv = 0}) => Record(
   byte28: 0,
   byte29: 0,
 );
+
+Record _at(DateTime t, {bool asleep = false}) => Record(
+  index: 0,
+  timestamp: t.millisecondsSinceEpoch ~/ 1000,
+  hr: asleep ? 52 : 75,
+  rmssdMs: 0,
+  spo2: 0,
+  pulseConfidence: 0,
+  skinTempC: null,
+  secondTempC: null,
+  motion: asleep ? 0 : 40,
+  steps: 0,
+  byte28: 0,
+  byte29: 0,
+);
+
+/// A record every five minutes from 20:00 on 14 January 2030 up to [until], asleep from 23:00 to 07:00 each night.
+List<Record> _wornUntil(DateTime until) => [
+  for (
+    var t = DateTime(2030, 1, 14, 20);
+    !t.isAfter(until);
+    t = t.add(const Duration(minutes: 5))
+  )
+    _at(t, asleep: t.hour >= 23 || t.hour < 7),
+];
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -83,5 +123,93 @@ void main() {
     health.accept = (_, _) => true;
     expect(await export.export([_record(0), _record(1)]), (2, 0));
     expect(await export.export([_record(0), _record(1)]), (0, 0));
+  });
+
+  group('sleep', () {
+    final wake = DateTime(
+      2030,
+      1,
+      15,
+      6,
+      55,
+    ); // the last record of the first night
+
+    Future<void> export(_FakeHealth health, DateTime until) =>
+        HealthExport('ring', health: health).export(_wornUntil(until));
+
+    test('a sync soon after waking leaves the night for a later one', () async {
+      final health = _FakeHealth((_, _) => true);
+      await export(health, DateTime(2030, 1, 15, 7, 30));
+      expect(health.nights, isEmpty);
+      // Each export is a new object that knows only what is saved, as after a restart.
+      await export(health, DateTime(2030, 1, 15, 9));
+      expect(health.nights.single.start, DateTime(2030, 1, 14, 23));
+      expect(health.nights.single.end, wake);
+      await export(health, DateTime(2030, 1, 15, 9));
+      await export(health, DateTime(2030, 1, 15, 21));
+      expect(health.nights, hasLength(1));
+    });
+
+    test(
+      'the last day counts when the new records start later in the day',
+      () async {
+        final health = _FakeHealth((_, _) => true);
+        await export(health, DateTime(2030, 1, 14, 22));
+        await export(health, DateTime(2030, 1, 15, 8, 30));
+        expect(health.nights.single.end, wake);
+      },
+    );
+
+    test('several nights in one export are each written once', () async {
+      final health = _FakeHealth((_, _) => true);
+      await export(health, DateTime(2030, 1, 17, 12));
+      await export(health, DateTime(2030, 1, 17, 13));
+      expect(health.nights.map((s) => s.end.day), [15, 16, 17]);
+      expect(health.nights.map((s) => s.id).toSet(), hasLength(3));
+    });
+
+    test('a refused night is tried again, and none is passed over', () async {
+      var refusals = 1;
+      final health = _FakeHealth(
+        (type, _) => type != HealthDataType.SLEEP_SESSION || refusals-- <= 0,
+      );
+      await export(health, DateTime(2030, 1, 16, 12));
+      expect(health.nights, isEmpty);
+      await export(health, DateTime(2030, 1, 16, 12));
+      expect(health.nights.map((s) => s.end.day), [15, 16]);
+    });
+
+    test(
+      'a night an older version held back is written, earlier ones are not',
+      () async {
+        final lastExport = DateTime(2030, 1, 16, 7, 30);
+        SharedPreferences.setMockInitialValues({
+          'healthExportedUntil_ring': lastExport.millisecondsSinceEpoch ~/ 1000,
+        });
+        final health = _FakeHealth((_, _) => true);
+        await export(health, DateTime(2030, 1, 16, 12));
+        expect(health.nights.single.end, DateTime(2030, 1, 16, 6, 55));
+      },
+    );
+  });
+
+  test('two exports at once write each reading once', () async {
+    final health = _FakeHealth((_, _) => true);
+    final records = [_record(0), _record(1)];
+    final results = await Future.wait([
+      HealthExport('ring', health: health).export(records),
+      HealthExport('ring', health: health).export(records),
+    ]);
+    expect(results, [(2, 0), (0, 0)]);
+    expect(health.offered, hasLength(2));
+  });
+
+  test('one allowed type is enough to export', () async {
+    final health = _FakeHealth((_, _) => true);
+    final export = HealthExport('ring', health: health);
+    health.granted = {HealthDataType.STEPS};
+    expect(await export.hasAnyPermission(), isTrue);
+    health.granted = {};
+    expect(await export.hasAnyPermission(), isFalse);
   });
 }

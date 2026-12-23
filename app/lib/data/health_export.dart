@@ -2,6 +2,8 @@
 // stays off until it has been tried on a device.
 // Write-only: Loophole never reads other apps' health data. No breathing rate: the byte that might hold it isn't
 // understood (notes/protocol.md).
+import 'dart:math' as math;
+
 import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +18,9 @@ const healthTypes = [
   HealthDataType.BLOOD_OXYGEN,
 ];
 
+/// A night is over when this many seconds have passed since its end.
+const _nightOver = 3600;
+
 class HealthExport {
   HealthExport(this.ringName, {Health? health}) : _health = health ?? Health();
   final String ringName;
@@ -23,6 +28,10 @@ class HealthExport {
   bool _configured = false;
 
   String get _key => 'healthExportedUntil_$ringName';
+  String get _sleepKey => 'healthSleepUntil_$ringName';
+
+  /// One export at a time: two that read the same markers would write the same readings twice.
+  static Future<void> _last = Future.value();
 
   Future<void> _configure() async {
     if (_configured) return;
@@ -45,45 +54,67 @@ class HealthExport {
     );
   }
 
-  Future<bool> hasPermission() async {
+  /// Whether at least one of [healthTypes] may be written. The person can allow only some of them.
+  Future<bool> hasAnyPermission() async {
     await _configure();
-    return await _health.hasPermissions(
-          healthTypes,
-          permissions: [for (final _ in healthTypes) HealthDataAccess.WRITE],
-        ) ??
-        false;
+    for (final type in healthTypes) {
+      final granted = await _health.hasPermissions(
+        [type],
+        permissions: [HealthDataAccess.WRITE],
+      );
+      if (granted ?? false) return true;
+    }
+    return false;
   }
 
-  /// Write everything newer than the last export. Returns (written, skipped) data points. If all were skipped, the
-  /// next export tries them again; otherwise the skipped ones are left out for good.
-  Future<(int, int)> export(List<Record> records) async {
+  /// Write everything newer than the last export. Returns (written, skipped) data points. If all readings were
+  /// skipped, the next export tries them again; otherwise the skipped ones are left out for good. A refused night
+  /// is always tried again.
+  Future<(int, int)> export(List<Record> records) {
+    final run = _last.then((_) => _export(records));
+    _last = run.then<void>((_) {}, onError: (_) {});
+    return run;
+  }
+
+  Future<(int, int)> _export(List<Record> records) async {
+    if (records.isEmpty) return (0, 0);
     await _configure();
     final prefs = await SharedPreferences.getInstance();
     final since = prefs.getInt(_key) ?? 0;
+    // Versions without a sleep marker wrote only nights that had ended an hour before their last export.
+    var sleepUntil = prefs.getInt(_sleepKey) ?? math.max(0, since - _nightOver);
+    await prefs.setInt(_sleepKey, sleepUntil);
     final fresh = records.where((r) => r.timestamp > since).toList()
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    if (fresh.isEmpty) return (0, 0);
     var n = 0, skipped = 0;
-    Future<void> put(
+    Future<bool> put(
       double v,
       HealthDataType t,
-      DateTime start, [
+      DateTime start, {
       DateTime? end,
-    ]) async {
+      String? id,
+      int? version,
+    }) async {
+      var written = false;
       try {
-        if (await _health.writeHealthData(
+        // False when Health Connect refuses the value or the permission is missing.
+        written = await _health.writeHealthData(
           value: v,
           type: t,
           startTime: start,
           endTime: end ?? start,
-        )) {
-          n++;
-        } else {
-          skipped++; // Health Connect refused the value, or the permission is missing
-        }
+          clientRecordId: id,
+          clientRecordVersion: version?.toDouble(),
+        );
       } on Exception {
-        skipped++; // one bad point shouldn't stop the export
+        // One bad point shouldn't stop the export.
       }
+      if (written) {
+        n++;
+      } else {
+        skipped++;
+      }
+      return written;
     }
 
     int? prevTs;
@@ -114,33 +145,49 @@ class HealthExport {
           r.steps.toDouble(),
           HealthDataType.STEPS,
           DateTime.fromMillisecondsSinceEpoch(from * 1000),
-          at,
+          end: at,
         );
       }
       prevTs = r.timestamp;
     }
 
-    // Sleep: nights that ended after the last export.
-    final lastDay = DateTime.fromMillisecondsSinceEpoch(
-      fresh.last.timestamp * 1000,
-    );
-    for (
-      var d = DateTime.fromMillisecondsSinceEpoch(fresh.first.timestamp * 1000);
-      !d.isAfter(lastDay);
-      d = d.add(const Duration(days: 1))
-    ) {
-      final s = estimateSleep(records, DateTime(d.year, d.month, d.day));
-      if (s != null && s.end > since && s.end <= fresh.last.timestamp - 3600) {
-        // only nights that are over (an hour without sleep after the end)
-        await put(
-          s.duration.inMinutes.toDouble(),
-          HealthDataType.SLEEP_SESSION,
-          DateTime.fromMillisecondsSinceEpoch(s.start * 1000),
-          DateTime.fromMillisecondsSinceEpoch(s.end * 1000),
-        );
-      }
+    if (fresh.isNotEmpty && (n > 0 || skipped == 0)) {
+      await prefs.setInt(_key, fresh.last.timestamp);
     }
-    if (n > 0 || skipped == 0) await prefs.setInt(_key, fresh.last.timestamp);
+
+    // Sleep has its own marker, because a night is written later than its readings: once an hour has passed since
+    // its end.
+    final times = records.map((r) => r.timestamp);
+    final last = times.reduce(math.max);
+    final first = DateTime.fromMillisecondsSinceEpoch(
+      math.max(times.reduce(math.min), sleepUntil) * 1000,
+    );
+    final lastDay = DateTime.fromMillisecondsSinceEpoch(last * 1000);
+    for (
+      var d = DateTime(first.year, first.month, first.day);
+      !d.isAfter(lastDay);
+      d = DateTime(d.year, d.month, d.day + 1)
+    ) {
+      final s = estimateSleep(records, d);
+      if (s == null || s.end <= sleepUntil || s.end > last - _nightOver) {
+        continue;
+      }
+      // The id lets Health Connect replace the night, not add it again, if the app is closed before the marker is
+      // saved.
+      final written = await put(
+        s.duration.inMinutes.toDouble(),
+        HealthDataType.SLEEP_SESSION,
+        DateTime.fromMillisecondsSinceEpoch(s.start * 1000),
+        end: DateTime.fromMillisecondsSinceEpoch(s.end * 1000),
+        id: 'sleep-${s.start}',
+        version: s.end,
+      );
+      if (!written) {
+        break; // later nights wait, so the marker never passes this one
+      }
+      sleepUntil = s.end;
+      await prefs.setInt(_sleepKey, sleepUntil);
+    }
     return (n, skipped);
   }
 }
