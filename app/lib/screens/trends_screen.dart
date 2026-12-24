@@ -88,6 +88,10 @@ class _TrendsScreenState extends State<TrendsScreen> {
           title: 'Trends',
           maxWidth: 1040,
           children: [
+            if (widget.ring.sampleMode) ...[
+              const StatusChip('Sample data'),
+              const SizedBox(height: 12),
+            ],
             Segmented<int>(
               values: const [7, 30],
               labels: const ['7 d', '30 d'],

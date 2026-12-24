@@ -31,7 +31,8 @@ String demoScene = kDemoScene;
 const demoRingNames = ['UH_0000DEMO4F2A', 'UH_0000DEMO91C7'];
 
 /// Fill [ring] with generated readings for [scene] instead of loading or connecting.
-void seedDemo(RingController ring, {String? scene}) {
+/// [wholeDay]: see [demoRecords].
+void seedDemo(RingController ring, {String? scene, bool wholeDay = kDemo}) {
   scene ??= demoScene;
   if (scene.startsWith('pair')) return;
   ring
@@ -72,20 +73,24 @@ void seedDemo(RingController ring, {String? scene}) {
     'learning' => 2,
     _ => 21,
   };
-  ring.records.addAll(demoRecords(nights: nights));
+  ring.records.addAll(demoRecords(nights: nights, wholeDay: wholeDay));
   ring.syncing = scene == 'syncing'; // the first sync, still running
   ring.demoReady();
 }
 
-/// One record every 5 minutes: [nights] nights and days before now, plus today so far.
+/// One record every 5 minutes: [nights] nights and days before now, plus today so far. [wholeDay] runs to mid-afternoon at any hour, so
+/// the screenshots of a demo build show a full night and part of a day.
 @visibleForTesting
-List<Record> demoRecords({required int nights, DateTime? now}) {
+List<Record> demoRecords({
+  required int nights,
+  DateTime? now,
+  bool wholeDay = kDemo,
+}) {
   final rnd = math.Random(7);
   final clock = now ?? DateTime.now();
   final today = DateTime(clock.year, clock.month, clock.day);
-  // Run to mid-afternoon even at night, so the screenshots show a full night and part of a day.
   final afternoon = today.add(const Duration(hours: 15, minutes: 30));
-  final end = clock.isAfter(afternoon) ? clock : afternoon;
+  final end = wholeDay && clock.isBefore(afternoon) ? afternoon : clock;
   final from = nights == 0
       ? today.add(const Duration(hours: 7))
       : today.subtract(Duration(days: nights)).add(const Duration(hours: 7));

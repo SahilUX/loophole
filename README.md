@@ -43,7 +43,7 @@ The tests and the decoders share my understanding of what each byte means. If I 
 - What most event log labels mean (see `notes/protocol.md`)
 - Any ring other than the Ring AIR, including Ultrahuman's newer Ring PRO. The app and tools list any ring whose Bluetooth name starts with `UH_`, so they may show a PRO, but whether it uses the same protocol is unknown
 
-Nothing automated covers Bluetooth or the screens.
+The automated tests build the app's screens with generated readings and a made-up ring. None of them uses real Bluetooth, a real ring or a phone.
 
 ## Where your data goes
 
@@ -91,7 +91,7 @@ The look follows the 2026 redesign in `docs/redesign-2026.md`, with each platfor
 
 ### Sample data and demo mode
 
-**Sample data** is for looking round the app without a ring. "Try with sample data" on the pairing page opens the app with generated readings (a fixed seed, not a real ring), and "Leave sample data" at the end of the Ring page goes back to pairing. Today and Ring show a "Sample data" chip meanwhile. It uses no Bluetooth, stores no readings and asks for no permission, though the pairing page itself asks for Bluetooth when it opens. CSV export, the home-screen widget, Health Connect and running in the background are off. The app doesn't remember it: a restart goes back to normal. It has unit tests, but I haven't tried it on a phone.
+**Sample data** is for looking round the app without a ring. "Try with sample data" on the pairing page opens the app with generated readings (a fixed seed, not a real ring), and "Leave sample data" at the end of the Ring page goes back to your saved ring, or to pairing if there is none. Today, Sleep, All nights, Trends, Day and Ring show a "Sample data" chip meanwhile. It uses no Bluetooth, stores no readings and asks for no permission, though the pairing page itself asks for Bluetooth when it opens. CSV export, the home-screen widget, Health Connect and running in the background are off. The app doesn't remember it: a restart goes back to normal. It has unit tests, but I haven't tried it on a phone.
 
 **Demo mode** is a separate build for screenshots on a simulator. `flutter run --dart-define=LOOPHOLE_DEMO=true` starts with the same generated readings, and no Bluetooth or Health Connect writes. It leaves out the chip and keeps the Ring page as it looks with a real ring. `--dart-define=LOOPHOLE_SCENE=` picks a state: `full` (default), `learning`, `empty`, `lost`, `pair`, `pair-none` or `pair-denied`. A normal build has demo mode off.
 

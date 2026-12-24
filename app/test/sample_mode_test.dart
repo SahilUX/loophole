@@ -15,7 +15,9 @@ import 'package:loophole/main.dart';
 import 'package:loophole/ring/protocol.dart';
 import 'package:loophole/ring/ring_client.dart';
 import 'package:loophole/ring/ring_controller.dart';
+import 'package:loophole/screens/day_screen.dart';
 import 'package:loophole/screens/pair_screen.dart';
+import 'package:loophole/screens/sleep_screen.dart';
 import 'package:loophole/ui/appearance.dart';
 import 'package:loophole/ui/brand.dart';
 import 'package:loophole/ui/components.dart';
@@ -101,6 +103,9 @@ Future<void> _showPairing(
   ),
 );
 
+Widget _app(Widget screen) =>
+    MaterialApp(theme: loopholeTheme(Brightness.light), home: screen);
+
 Map<String, Object?> _saved(SharedPreferences prefs) => {
   for (final k in prefs.getKeys()) k: prefs.get(k),
 };
@@ -179,9 +184,11 @@ void main() {
     await t.tap(find.text('Sleep').last);
     await _settle(t);
     expect(find.text('Time asleep'), findsOneWidget);
+    expect(chip, findsOneWidget);
     await t.tap(find.text('Trends').last);
     await _settle(t);
     expect(find.text('Overnight HRV'), findsWidgets);
+    expect(chip, findsOneWidget);
     await t.tap(find.text('Ring').last);
     await _settle(t);
     expect(find.text('Battery mode'), findsOneWidget);
@@ -305,6 +312,23 @@ void main() {
     });
   });
 
+  testWidgets('the pages behind the tabs say so too', (t) async {
+    final ring = RingController();
+    seedDemo(ring, scene: 'full');
+    final chip = find.widgetWithText(StatusChip, 'Sample data');
+    await t.pumpWidget(_app(DayScreen(ring: ring)));
+    expect(chip, findsOneWidget);
+    await t.pumpWidget(_app(SleepScreen(ring: ring)));
+    await t.ensureVisible(find.text('All nights'));
+    await t.tap(find.text('All nights'));
+    await _settle(t);
+    expect(find.text('All nights'), findsWidgets);
+    expect(chip, findsOneWidget);
+    ring.leaveDemo();
+    await t.pumpWidget(_app(DayScreen(ring: ring)));
+    expect(chip, findsNothing);
+  });
+
   testWidgets('a sample sync that ends after leaving changes nothing', (
     t,
   ) async {
@@ -357,7 +381,11 @@ void main() {
 
     ring.leaveDemo();
     _expectCleared(ring);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(ring.ringId, 'a');
+    expect(connects, 1);
     expect(ring.healthOn, isTrue);
     expect(_saved(prefs), saved);
+    await ring.forget();
   });
 }
