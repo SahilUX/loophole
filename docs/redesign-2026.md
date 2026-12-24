@@ -204,7 +204,7 @@ Since 12 December 2026 the app follows section 1f of sahilsaleem.com's `design.m
 - Buttons (1f.5 to 1f.7): one pinned ink capsule per flow, plain-text secondary actions, and a filled red destructive button alone at the end of the content, always followed by a confirm dialog with stacked buttons.
 - Switch rows, the segmented control, section headings, status chips, empty states, skeleton rows while loading, a progress bar for the first sync and the error box all follow 1f.9 to 1f.14.
 - Focus ring (1f.4): 3 wide, 2 outside the shape, shown for keyboard focus only.
-- About (1f.15): icon, name, version with the Alpha chip, one sentence, then Made by, Privacy policy, Send feedback, Open-source licences (now brand rows instead of Flutter's licence page) GitHub and, on Android only, Support my work, then the legal line. There is no "Use system colours" option.
+- About (1f.15): icon, name, version with the Alpha chip, one sentence, then Made by, Privacy policy, Send feedback, Open-source licences (now brand rows instead of Flutter's licence page), GitHub and, on Android only, Support my work, then the legal line. There is no "Use system colours" option.
 
 **Exceptions, decided by the lead (Sahil, 12 December 2026: "go with ur recommendations. ill decide if i want it changed when i use it"):**
 
