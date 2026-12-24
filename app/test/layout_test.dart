@@ -81,7 +81,13 @@ void main() {
 
   group('the iOS large title', () {
     /// How far a page scrolls when its content is [height] tall.
-    Future<double> scrolls(WidgetTester t, double height) async {
+    Future<double> scrolls(
+      WidgetTester t,
+      double height, {
+      double textScale = 1,
+    }) async {
+      t.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
       _size(t, _ipad11);
       await t.pumpWidget(
         MaterialApp(
@@ -110,5 +116,24 @@ void main() {
       expect(await scrolls(t, fits + 30), 52);
       expect(await scrolls(t, fits + 200), 200);
     });
+
+    for (final scale in [0.8, 1.35, 2.0, 3.1]) {
+      testWidgets('has just enough room at text size $scale', variant: _ios, (
+        t,
+      ) async {
+        // Tall enough to need no extra room, to measure the bar itself.
+        await scrolls(t, 3000, textScale: scale);
+        final bar = t.renderObject<RenderSliver>(
+          find.byWidgetPredicate((w) => w is SliverPersistentHeader),
+        );
+        final title = bar.geometry!.scrollExtent - 44;
+        final fits = 1210.0 - 44 - title - 8 - 32;
+        expect(
+          await scrolls(t, fits + 1, textScale: scale),
+          moreOrLessEquals(title, epsilon: 0.01),
+        );
+        expect(await scrolls(t, fits, textScale: scale), lessThan(0.01));
+      });
+    }
   });
 }

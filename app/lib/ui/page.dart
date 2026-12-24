@@ -127,14 +127,16 @@ class _TitleRoom extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverLayoutBuilder(
     builder: (context, constraints) {
-      // The large title's own height in CupertinoSliverNavigationBar, which has none in landscape.
+      // The large title's height, private in cupertino_ui 1.1.8 (nav_bar.dart): it grows by a third of the text
+      // scale, and there is no large title in landscape.
+      final f = MediaQuery.textScalerOf(context).scale(52) / 52;
       final title = MediaQuery.orientationOf(context) == Orientation.portrait
-          ? math.max(52.0, MediaQuery.textScalerOf(context).scale(52))
+          ? 52 * (f < 1 ? math.max(0.9, f) : 1 + (f - 1) / 3)
           : 0.0;
       final scroll =
           constraints.precedingScrollExtent -
           constraints.viewportMainAxisExtent;
-      final room = scroll > 0 && scroll < title ? title - scroll : 0.0;
+      final room = scroll > 0.5 && scroll < title ? title - scroll : 0.0;
       return SliverToBoxAdapter(child: SizedBox(height: room));
     },
   );
