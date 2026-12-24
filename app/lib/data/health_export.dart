@@ -54,31 +54,34 @@ class HealthExport {
     );
   }
 
-  /// Whether at least one of [healthTypes] may be written. The person can allow only some of them.
-  Future<bool> hasAnyPermission() async {
-    await _configure();
+  /// Which of [healthTypes] may be written: the person can allow only some of them.
+  Future<Set<HealthDataType>> _allowed() async {
+    final allowed = <HealthDataType>{};
     for (final type in healthTypes) {
       final granted = await _health.hasPermissions(
         [type],
         permissions: [HealthDataAccess.WRITE],
       );
-      if (granted ?? false) return true;
+      if (granted ?? false) allowed.add(type);
     }
-    return false;
+    return allowed;
   }
 
-  /// Write everything newer than the last export. Returns (written, skipped) data points. If all readings were
-  /// skipped, the next export tries them again; otherwise the skipped ones are left out for good. A refused night
-  /// is always tried again.
-  Future<(int, int)> export(List<Record> records) {
+  /// Write everything newer than the last export. Returns (written, skipped) data points, or null when nothing may be
+  /// written. If all readings were skipped, the next export tries them again; otherwise the skipped ones are left out
+  /// for good, and so are readings of a type that isn't allowed. A refused night is always tried again, and nights
+  /// wait until sleep is allowed.
+  Future<(int, int)?> export(List<Record> records) {
     final run = _last.then((_) => _export(records));
     _last = run.then<void>((_) {}, onError: (_) {});
     return run;
   }
 
-  Future<(int, int)> _export(List<Record> records) async {
+  Future<(int, int)?> _export(List<Record> records) async {
     if (records.isEmpty) return (0, 0);
     await _configure();
+    final allowed = await _allowed();
+    if (allowed.isEmpty) return null;
     final prefs = await SharedPreferences.getInstance();
     final since = prefs.getInt(_key) ?? 0;
     // Versions without a sleep marker wrote only nights that had ended an hour before their last export.
@@ -87,6 +90,8 @@ class HealthExport {
     final fresh = records.where((r) => r.timestamp > since).toList()
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
     var n = 0, skipped = 0;
+
+    /// True unless a write that was tried failed.
     Future<bool> put(
       double v,
       HealthDataType t,
@@ -95,6 +100,7 @@ class HealthExport {
       String? id,
       int? version,
     }) async {
+      if (!allowed.contains(t)) return true;
       var written = false;
       try {
         // False when Health Connect refuses the value or the permission is missing.
@@ -157,6 +163,7 @@ class HealthExport {
 
     // Sleep has its own marker, because a night is written later than its readings: once an hour has passed since
     // its end.
+    if (!allowed.contains(HealthDataType.SLEEP_SESSION)) return (n, skipped);
     final times = records.map((r) => r.timestamp);
     final last = times.reduce(math.max);
     final first = DateTime.fromMillisecondsSinceEpoch(
@@ -172,14 +179,14 @@ class HealthExport {
       if (s == null || s.end <= sleepUntil || s.end > last - _nightOver) {
         continue;
       }
-      // The id lets Health Connect replace the night, not add it again, if the app is closed before the marker is
-      // saved.
+      // The longest rest so far can turn out to be an evening on the sofa, or half of a broken night. Health Connect
+      // keeps one session per id, the one with the highest version, so a longer rest that ends later replaces it.
       final written = await put(
         s.duration.inMinutes.toDouble(),
         HealthDataType.SLEEP_SESSION,
         DateTime.fromMillisecondsSinceEpoch(s.start * 1000),
         end: DateTime.fromMillisecondsSinceEpoch(s.end * 1000),
-        id: 'sleep-${s.start}',
+        id: 'sleep-${d.toString().substring(0, 10)}',
         version: s.end,
       );
       if (!written) {

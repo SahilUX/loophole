@@ -11,7 +11,12 @@ class _FakeHealth extends Fake implements Health {
   _FakeHealth(this.accept);
   bool Function(HealthDataType type, double value) accept;
   final offered = <(HealthDataType, double)>[];
-  final nights = <({DateTime start, DateTime end, String? id})>[];
+
+  /// The sleep sessions as Health Connect keeps them: one per id, replaced only by a higher version.
+  final _sleep =
+      <String, ({DateTime start, DateTime end, double version, int writes})>{};
+  List<({DateTime start, DateTime end, double version, int writes})>
+  get nights => _sleep.values.toList();
   Set<HealthDataType> granted = healthTypes.toSet();
 
   @override
@@ -34,7 +39,14 @@ class _FakeHealth extends Fake implements Health {
     ); // let another export in, if it can
     final ok = accept(type, value);
     if (ok && type == HealthDataType.SLEEP_SESSION) {
-      nights.add((start: startTime, end: endTime!, id: clientRecordId));
+      final old = _sleep[clientRecordId!];
+      final higher = old == null || clientRecordVersion! > old.version;
+      _sleep[clientRecordId] = (
+        start: higher ? startTime : old.start,
+        end: higher ? endTime! : old.end,
+        version: higher ? clientRecordVersion! : old.version,
+        writes: (old?.writes ?? 0) + 1,
+      );
     }
     return ok;
   }
@@ -147,7 +159,37 @@ void main() {
       expect(health.nights.single.end, wake);
       await export(health, DateTime(2030, 1, 15, 9));
       await export(health, DateTime(2030, 1, 15, 21));
-      expect(health.nights, hasLength(1));
+      expect(health.nights.single.writes, 1);
+    });
+
+    /// Exports every ten minutes, as the app does while connected, from midnight to noon.
+    Future<_FakeHealth> morning(bool Function(double hour) asleep) async {
+      final health = _FakeHealth((_, _) => true);
+      final day = DateTime(2030, 1, 15);
+      final all = [
+        for (var m = -240; m <= 720; m += 5)
+          _at(day.add(Duration(minutes: m)), asleep: asleep(m / 60)),
+      ];
+      for (var n = 48; n <= all.length; n += 2) {
+        await HealthExport('ring', health: health).export(all.sublist(0, n));
+      }
+      return health;
+    }
+
+    test('waking for a while leaves one session, the longer part', () async {
+      final health = await morning(
+        (h) => h >= -1 && h < 2 || h >= 2.5 && h < 7,
+      );
+      expect(health.nights.single.start, DateTime(2030, 1, 15, 2, 30));
+      expect(health.nights.single.end, wake);
+    });
+
+    test('a still evening is replaced by the night after it', () async {
+      final health = await morning(
+        (h) => h >= -4 && h < -2.25 || h >= -1 && h < 7,
+      );
+      expect(health.nights.single.start, DateTime(2030, 1, 14, 23));
+      expect(health.nights.single.end, wake);
     });
 
     test(
@@ -165,7 +207,7 @@ void main() {
       await export(health, DateTime(2030, 1, 17, 12));
       await export(health, DateTime(2030, 1, 17, 13));
       expect(health.nights.map((s) => s.end.day), [15, 16, 17]);
-      expect(health.nights.map((s) => s.id).toSet(), hasLength(3));
+      expect(health.nights.map((s) => s.writes), [1, 1, 1]);
     });
 
     test('a refused night is tried again, and none is passed over', () async {
@@ -204,12 +246,28 @@ void main() {
     expect(health.offered, hasLength(2));
   });
 
-  test('one allowed type is enough to export', () async {
+  test('only allowed types are offered, and none twice', () async {
     final health = _FakeHealth((_, _) => true);
-    final export = HealthExport('ring', health: health);
-    health.granted = {HealthDataType.STEPS};
-    expect(await export.hasAnyPermission(), isTrue);
+    Future<(int, int)?> export(DateTime until) =>
+        HealthExport('ring', health: health).export(_wornUntil(until));
     health.granted = {};
-    expect(await export.hasAnyPermission(), isFalse);
+    expect(await export(DateTime(2030, 1, 15, 12)), isNull);
+    health.granted = {HealthDataType.SLEEP_SESSION};
+    expect(await export(DateTime(2030, 1, 15, 12)), (1, 0));
+    expect(await export(DateTime(2030, 1, 15, 13)), (0, 0));
+    expect(health.offered, hasLength(1));
+  });
+
+  test('nights wait until sleep is allowed', () async {
+    final health = _FakeHealth((_, _) => true)
+      ..granted = {HealthDataType.HEART_RATE};
+    final worn = _wornUntil(DateTime(2030, 1, 16, 12));
+    expect(await HealthExport('ring', health: health).export(worn), (
+      worn.length,
+      0,
+    ));
+    health.granted = healthTypes.toSet();
+    expect(await HealthExport('ring', health: health).export(worn), (2, 0));
+    expect(health.nights, hasLength(2));
   });
 }

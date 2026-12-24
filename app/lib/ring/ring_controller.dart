@@ -405,15 +405,14 @@ class RingController extends ChangeNotifier {
   Future<void> exportHealth() async {
     if (ringName == null || records.isEmpty) return;
     try {
-      final h = HealthExport(ringName!);
-      if (!await h.hasAnyPermission()) {
-        healthStatus = 'Permission not granted.';
-      } else {
-        final (n, skipped) = await h.export(records);
-        healthStatus =
-            'Last sent ${DateTime.now().toString().substring(11, 16)}: $n new readings'
-            '${skipped > 0 ? ', $skipped skipped' : ''}';
-      }
+      // A copy: the list is refilled when the ring changes.
+      final sent = await HealthExport(ringName!).export(List.of(records));
+      healthStatus = switch (sent) {
+        null => 'Permission not granted.',
+        (final n, final skipped) =>
+          'Last sent ${DateTime.now().toString().substring(11, 16)}: $n new readings'
+              '${skipped > 0 ? ', $skipped skipped' : ''}',
+      };
     } catch (e) {
       healthStatus = 'Couldn\'t write to Health Connect (${errorKind(e)}).';
     }
