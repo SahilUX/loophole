@@ -14,7 +14,12 @@ class RingWidgetProvider : HomeWidgetProvider() {
         val bitmap = data.getString("widget_image", null)?.let { BitmapFactory.decodeFile(it) }
         for (id in ids) {
             val v = RemoteViews(context.packageName, R.layout.ring_widget).apply {
-                if (bitmap != null) setImageViewBitmap(R.id.widget_img, bitmap)
+                // Always set: Android can reuse the view already on the home screen, with its old picture.
+                if (bitmap != null) {
+                    setImageViewBitmap(R.id.widget_img, bitmap)
+                } else {
+                    setImageViewResource(R.id.widget_img, R.drawable.widget_bg)
+                }
                 setOnClickPendingIntent(
                     R.id.widget_root,
                     HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
