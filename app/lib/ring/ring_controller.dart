@@ -69,6 +69,10 @@ class RingController extends ChangeNotifier {
   bool liveRunning = false;
   bool syncing = false;
   String? message;
+
+  /// The last [message] about something that a sync does again.
+  String? _syncMessage;
+  bool get syncRetries => message != null && message == _syncMessage;
   final List<Record> records = []; // sorted by timestamp
 
   /// Showing generated readings (lib/demo.dart): no Bluetooth, and nothing stored, exported or asked of the
@@ -179,6 +183,7 @@ class RingController extends ChangeNotifier {
     final c = client;
     _reset();
     if (notify) notifyListeners();
+    unawaited(_clearWidget());
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('ringId');
     await prefs.remove('ringName');
@@ -362,7 +367,9 @@ class RingController extends ChangeNotifier {
       }
     } catch (e) {
       ok = false;
-      if (gen == _generation) message = 'Sync failed (${errorKind(e)}).';
+      if (gen == _generation) {
+        message = _syncMessage = 'Sync failed (${errorKind(e)}).';
+      }
     } finally {
       if (gen == _generation) {
         syncing = false;
@@ -409,6 +416,7 @@ class RingController extends ChangeNotifier {
   /// A start, or the stop after a failed one, still waits for the ring: another start would be ignored.
   bool get liveStarting => _liveStarting;
   bool get breathStarting => _breathStarting;
+  bool get canStartSensor => connected && !_liveStarting && !_breathStarting;
 
   Future<bool?> startLiveHr() async {
     if (demo) {
@@ -430,13 +438,14 @@ class RingController extends ChangeNotifier {
     }
     final gen = _generation;
     _liveStarting = true;
+    notifyListeners();
     var stopping = false;
     final key = (c.deviceId, _Sensor.live);
     final owed = _owedStops[key];
-    _owedStops[key] = Object();
+    final mine = _owedStops[key] = Object();
     try {
       final ok = await c.startLiveHr();
-      if (!ok) _restoreOwedStop(key, owed);
+      if (!ok) _restoreOwedStop(key, mine, owed);
       if (client != c) return null;
       if (!ok) {
         message =
@@ -453,13 +462,18 @@ class RingController extends ChangeNotifier {
         stopping = true;
         unawaited(
           _stop(c, _Sensor.live).whenComplete(() {
-            if (gen == _generation) _liveStarting = false;
+            if (gen != _generation) return;
+            _liveStarting = false;
+            notifyListeners();
           }),
         );
       }
       return false;
     } finally {
-      if (!stopping && gen == _generation) _liveStarting = false;
+      if (!stopping && gen == _generation) {
+        _liveStarting = false;
+        notifyListeners();
+      }
     }
     message = null;
     liveRunning = true;
@@ -573,6 +587,7 @@ class RingController extends ChangeNotifier {
     }
     final gen = _generation;
     _breathStarting = true;
+    notifyListeners();
     var stopping = false;
     final key = (c.deviceId, _Sensor.breath);
     try {
@@ -581,9 +596,9 @@ class RingController extends ChangeNotifier {
       breathHr.clear();
       breath = null;
       final owed = _owedStops[key];
-      _owedStops[key] = Object();
+      final mine = _owedStops[key] = Object();
       final ok = await c.startBreath();
-      if (!ok) _restoreOwedStop(key, owed);
+      if (!ok) _restoreOwedStop(key, mine, owed);
       if (client != c) return null;
       if (!ok) {
         message = 'The ring refused breathing mode.';
@@ -599,13 +614,18 @@ class RingController extends ChangeNotifier {
         stopping = true;
         unawaited(
           _stop(c, _Sensor.breath).whenComplete(() {
-            if (gen == _generation) _breathStarting = false;
+            if (gen != _generation) return;
+            _breathStarting = false;
+            notifyListeners();
           }),
         );
       }
       return false;
     } finally {
-      if (!stopping && gen == _generation) _breathStarting = false;
+      if (!stopping && gen == _generation) {
+        _breathStarting = false;
+        notifyListeners();
+      }
     }
     message = null;
     breathRunning = true;
@@ -648,7 +668,7 @@ class RingController extends ChangeNotifier {
     // Two stops can overlap; the ring may refuse the second.
     if (ok || !_owedStops.containsKey(key)) return true;
     if (client == c) {
-      message =
+      message = _syncMessage =
           'The ring didn\'t confirm that ${sensor.label} stopped. Loophole tries again at the next sync.';
       notifyListeners();
     }
@@ -670,8 +690,10 @@ class RingController extends ChangeNotifier {
     return ok;
   }
 
-  /// The ring refused to start, so only a stop that was [owed] before is owed now.
-  void _restoreOwedStop((String, _Sensor) key, Object? owed) {
+  /// The ring refused the start that put in [mine], so only a stop that was [owed] before is owed now. A late
+  /// refusal changes nothing: a newer start may own the entry by then, or the stop was confirmed.
+  void _restoreOwedStop((String, _Sensor) key, Object mine, Object? owed) {
+    if (!identical(_owedStops[key], mine)) return;
     if (owed == null) {
       _owedStops.remove(key);
     } else {
@@ -730,6 +752,31 @@ class RingController extends ChangeNotifier {
 
   DateTime? _widgetAt;
 
+  /// The widget's file and settings are changed by one call at a time, in order.
+  Future<void> _widgetWrites = Future.value();
+
+  Future<void> _writeWidget(Future<void> Function(File image) write) =>
+      _widgetWrites = _widgetWrites.then((_) async {
+        try {
+          final dir = await getApplicationSupportDirectory();
+          await write(File('${dir.path}/widget.png'));
+          await HomeWidget.updateWidget(androidName: 'RingWidgetProvider');
+        } on Object catch (e) {
+          debugPrint(
+            'Loophole widget update failed (${errorKind(e)})',
+          ); // e.g. no widget placed
+        }
+      });
+
+  /// A forgotten ring's readings must not stay on the home screen.
+  Future<void> _clearWidget() {
+    _widgetAt = null;
+    return _writeWidget((image) async {
+      if (await image.exists()) await image.delete();
+      await HomeWidget.saveWidgetData<String>('widget_image', null);
+    });
+  }
+
   /// Push the latest numbers to the home-screen widget (at most once a minute).
   Future<void> updateWidget({bool force = false}) async {
     if (demo) return;
@@ -740,6 +787,7 @@ class RingController extends ChangeNotifier {
       return;
     }
     _widgetAt = now;
+    final gen = _generation;
     try {
       final s = state;
       final lastHr = records.reversed
@@ -762,15 +810,13 @@ class RingController extends ChangeNotifier {
         status: 'Updated $hh',
         connected: link == LinkState.connected,
       );
-      final dir = await getApplicationSupportDirectory();
-      final file = File('${dir.path}/widget.png');
-      await file.writeAsBytes(png, flush: true);
-      await HomeWidget.saveWidgetData<String>('widget_image', file.path);
-      await HomeWidget.updateWidget(androidName: 'RingWidgetProvider');
+      await _writeWidget((image) async {
+        if (gen != _generation) return;
+        await image.writeAsBytes(png, flush: true);
+        await HomeWidget.saveWidgetData<String>('widget_image', image.path);
+      });
     } on Object catch (e) {
-      debugPrint(
-        'Loophole widget update failed (${errorKind(e)})',
-      ); // e.g. no widget placed
+      debugPrint('Loophole widget drawing failed (${errorKind(e)})');
     }
   }
 
