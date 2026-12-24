@@ -178,4 +178,18 @@ void main() {
     await store.append([rec(7, 5), rec(8, 10), rec(7, 60), rec(6, 0)]);
     expect(ids(await store.load()), [(6, 0), (7, 5), (8, 10), (7, 60)]);
   });
+
+  test('a record saved after a torn line is not lost', () async {
+    final dir = await Directory.systemTemp.createTemp('loophole_test');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/records.jsonl');
+    final store = RecordStore(file);
+    await store.append([rec(7, 5), rec(8, 10)]);
+    final whole = await file.readAsString();
+    await file.writeAsString(whole.substring(0, whole.length - 6));
+    await store.append([rec(8, 10), rec(9, 15)]);
+    expect(ids(await store.load()), [(7, 5), (8, 10), (9, 15)]);
+    await store.append([rec(10, 20)]);
+    expect((await file.readAsLines()).where((l) => l.isEmpty), isEmpty);
+  });
 }

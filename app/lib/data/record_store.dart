@@ -64,11 +64,27 @@ class RecordStore {
   }
 
   Future<void> append(Iterable<Record> records) async {
+    final torn = await _endsMidLine();
     final sink = _file.openWrite(mode: FileMode.append);
+    if (torn) sink.writeln();
     for (final r in records) {
       sink.writeln(jsonEncode(_encode(r)));
     }
     await sink.close();
+  }
+
+  /// An interrupted write leaves a line without its end; the next record must not be joined to it.
+  Future<bool> _endsMidLine() async {
+    if (!await _file.exists()) return false;
+    final f = await _file.open();
+    try {
+      final length = await f.length();
+      if (length == 0) return false;
+      await f.setPosition(length - 1);
+      return await f.readByte() != 0x0A;
+    } finally {
+      await f.close();
+    }
   }
 
   Future<void> clear() async {

@@ -135,7 +135,10 @@ class TodayScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             if (ring.message != null) ...[
-              ErrorBox(ring.message!, onRetry: ring.connected ? sync : null),
+              ErrorBox(
+                ring.message!,
+                onRetry: ring.connected && ring.syncRetries ? sync : null,
+              ),
               const SizedBox(height: 16),
             ],
             if (clockNote != null) ...[
@@ -454,7 +457,7 @@ class _LiveAndBattery extends StatelessWidget {
   final RingController ring;
 
   Future<void> _measure() async {
-    if (ring.liveStarting || ring.breathStarting) return;
+    if (!ring.canStartSensor) return;
     Haptics.commit();
     if (await ring.startLiveHr() == false) Haptics.error();
   }
@@ -505,9 +508,9 @@ class _LiveAndBattery extends StatelessWidget {
               TextAction(
                 ring.liveRunning ? 'Stop' : 'Measure',
                 icon: ring.liveRunning ? Icons.stop : Icons.favorite_border,
-                onPressed: !ring.connected
-                    ? null
-                    : (ring.liveRunning ? _stop : _measure),
+                onPressed: ring.liveRunning
+                    ? (ring.connected ? _stop : null)
+                    : (ring.canStartSensor ? _measure : null),
               ),
             ],
           ),
