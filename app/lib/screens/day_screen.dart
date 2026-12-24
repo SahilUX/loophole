@@ -29,6 +29,10 @@ class _DayScreenState extends State<DayScreen> {
       builder: (context, _) => BrandPage(
         title: 'Day',
         children: [
+          if (widget.ring.sampleMode) ...[
+            const StatusChip('Sample data'),
+            const SizedBox(height: 12),
+          ],
           DateStepper(
             label: _day == today ? 'Today, ${dayLabel(_day)}' : dayLabel(_day),
             backLabel: 'Day before',

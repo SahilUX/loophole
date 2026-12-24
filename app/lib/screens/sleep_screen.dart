@@ -86,6 +86,10 @@ class _SleepScreenState extends State<SleepScreen> {
           title: 'Sleep',
           maxWidth: 1040,
           children: [
+            if (widget.ring.sampleMode) ...[
+              const StatusChip('Sample data'),
+              const SizedBox(height: 12),
+            ],
             DateStepper(
               label: dayLabel(n.day),
               backLabel: 'Night before',
@@ -210,6 +214,7 @@ class _SleepScreenState extends State<SleepScreen> {
                         context,
                         ns,
                         (j) => setState(() => _pick = j),
+                        sample: widget.ring.sampleMode,
                       ),
                     ),
                     ListRow(
@@ -395,13 +400,18 @@ class _NoNights extends StatelessWidget {
 void _openNights(
   BuildContext context,
   List<Night> ns,
-  ValueChanged<int> onPick,
-) => pushPage<void>(
+  ValueChanged<int> onPick, {
+  required bool sample,
+}) => pushPage<void>(
   context,
   title: 'All nights',
   builder: (context) => BrandPage(
     title: 'All nights',
     children: [
+      if (sample) ...[
+        const StatusChip('Sample data'),
+        const SizedBox(height: 12),
+      ],
       RowGroup(
         children: [
           for (var j = ns.length - 1; j >= 0; j--)

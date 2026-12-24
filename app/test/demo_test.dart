@@ -26,6 +26,32 @@ void main() {
     );
   });
 
+  test('sample readings end now, except in a demo build', () {
+    for (final hour in [0, 3, 9, 18]) {
+      final now = DateTime(2030, 3, 10, hour, 2);
+      DateTime last({required bool wholeDay}) =>
+          DateTime.fromMillisecondsSinceEpoch(
+            demoRecords(
+                  nights: 21,
+                  now: now,
+                  wholeDay: wholeDay,
+                ).last.timestamp *
+                1000,
+          );
+      expect(last(wholeDay: false), DateTime(2030, 3, 10, hour));
+      expect(
+        last(wholeDay: true),
+        hour < 15 ? DateTime(2030, 3, 10, 15, 25) : DateTime(2030, 3, 10, hour),
+      );
+    }
+    final ring = RingController();
+    seedDemo(ring, scene: 'full');
+    expect(
+      ring.records.last.timestamp,
+      lessThanOrEqualTo(DateTime.now().millisecondsSinceEpoch ~/ 1000),
+    );
+  });
+
   test('seeding the demo twice starts afresh', () {
     final ring = RingController();
     seedDemo(ring, scene: 'full');

@@ -86,11 +86,12 @@ class RingController extends ChangeNotifier {
     demo = true;
   }
 
-  /// Back to having no ring. Saved settings are not touched.
+  /// Back to the saved ring, if there is one: sample data can be opened before [load] has reached it.
   void leaveDemo() {
     if (!demo) return;
     _reset();
     notifyListeners();
+    unawaited(load());
   }
 
   /// Demo mode filled the fields directly; tell the screens.
