@@ -224,6 +224,20 @@ void main() {
       expect(health.nights.map((s) => s.writes), [1, 1]);
     });
 
+    test('nights sent under the marker for sleep are not sent again', () async {
+      final noon = DateTime(2030, 1, 16, 12);
+      SharedPreferences.setMockInitialValues({
+        for (final t in healthTypes)
+          'healthExportedUntil_ring_${t.name}':
+              noon.millisecondsSinceEpoch ~/ 1000,
+      });
+      final health = _FakeHealth((_, _) => true);
+      await export(health, noon);
+      expect(health.nights, isEmpty);
+      await export(health, DateTime(2030, 1, 17, 12));
+      expect(health.nights.single.end, DateTime(2030, 1, 17, 6, 55));
+    });
+
     test('a night that is always refused holds up no other', () async {
       // The first night is half an hour longer than the others.
       final health = _FakeHealth(

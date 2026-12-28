@@ -77,7 +77,7 @@ class HealthExport {
   /// Write everything newer than the last export. Returns (written, skipped) data points, or null when nothing may be
   /// written. Each type has its own marker, which waits while the type isn't allowed. If all points of a type were
   /// skipped, the next export tries them again; otherwise the skipped ones are left out for good. A refused night is
-  /// always tried again.
+  /// tried again until more than 14 are waiting.
   Future<(int, int)?> export(List<Record> records) {
     final run = _last.then((_) => _export(records));
     _last = run.then<void>((_) {}, onError: (_) {});
@@ -98,9 +98,10 @@ class HealthExport {
       for (final t in healthTypes) t: prefs.getInt(_key(t)) ?? oldSince,
     };
     bool isNew(Record r, HealthDataType t) => r.timestamp > since[t]!;
-    // Versions without a sleep marker wrote only nights that had ended an hour before their last export.
+    // Versions without [_sleepKey] wrote only nights that had ended an hour before their last export.
     var sleepUntil =
-        prefs.getInt(_sleepKey) ?? math.max(0, oldSince - _nightOver);
+        prefs.getInt(_sleepKey) ??
+        math.max(0, since[HealthDataType.SLEEP_SESSION]! - _nightOver);
     await prefs.setInt(_sleepKey, sleepUntil);
     var n = 0, skipped = 0;
     final written = <HealthDataType>{}, refused = <HealthDataType>{};
