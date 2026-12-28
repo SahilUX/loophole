@@ -506,6 +506,25 @@ void main() {
         },
       );
 
+      test('an old link\'s stop does not end a session on the next', () async {
+        final reply = Completer<void>();
+        final first = FakeRing()..held['$sensor stop'] = reply;
+        final ring = inTurn([Future.value(first), Future.value(FakeRing())]);
+        await ring.choose(ringA);
+        await settle();
+        await start(ring);
+        final stopping = stop(ring);
+        await settle();
+        first.drop();
+        await Future<void>.delayed(const Duration(milliseconds: 5100));
+        await start(ring);
+        expect(running(ring), isTrue);
+        reply.complete();
+        await stopping;
+        expect(running(ring), isTrue);
+        await ring.forget();
+      });
+
       test('two starts at once send one', () async {
         final fake = FakeRing();
         final ring = fakeController({'a': fake});
