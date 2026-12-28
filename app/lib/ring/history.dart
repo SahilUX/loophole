@@ -2,8 +2,8 @@
 import 'protocol.dart';
 
 /// The records to merge after [newest], the last one fetched and stored: not always the one with the latest time,
-/// because the ring's clock can move back. The reply's last record is the next [newest]. [first] and [last] are the ring's record range, and
-/// [request] asks the ring for its records from an index on.
+/// because the ring's clock can move back. The reply's last record is the next [newest]. [first] and [last] are the
+/// ring's record range, and [request] asks the ring for its records from an index on.
 ///
 /// The reply should begin with [newest] itself. If it has records but not that one, the ring was reset and has counted
 /// past the old index, so everything it holds is asked for. The first reply is then dropped: storing it when the

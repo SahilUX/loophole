@@ -437,7 +437,8 @@ class RingController extends ChangeNotifier {
     await _liveSub?.cancel();
     final c = client;
     if (liveRunning && c != null) await _stop(c, _Sensor.live);
-    if (gen != _generation) return;
+    // On a new link, another session may be running by now.
+    if (gen != _generation || client != c) return;
     liveRunning = false;
     notifyListeners();
   }
@@ -568,7 +569,8 @@ class RingController extends ChangeNotifier {
     await _breathSub?.cancel();
     final c = client;
     if (breathRunning && c != null) await _stop(c, _Sensor.breath);
-    if (gen != _generation) return;
+    // On a new link, another session may be running by now.
+    if (gen != _generation || client != c) return;
     breathRunning = false;
     notifyListeners();
   }
