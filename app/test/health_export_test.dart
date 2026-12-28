@@ -17,6 +17,7 @@ class _FakeHealth extends Fake implements Health {
       <String, ({DateTime start, DateTime end, double version, int writes})>{};
   List<({DateTime start, DateTime end, double version, int writes})>
   get nights => _sleep.values.toList();
+  Iterable<String> get ids => _sleep.keys;
   Set<HealthDataType> granted = healthTypes.toSet();
 
   @override
@@ -210,15 +211,53 @@ void main() {
       expect(health.nights.map((s) => s.writes), [1, 1, 1]);
     });
 
-    test('a refused night is tried again, and none is passed over', () async {
+    test('a refused night is tried again, and the next one goes out', () async {
       var refusals = 1;
       final health = _FakeHealth(
         (type, _) => type != HealthDataType.SLEEP_SESSION || refusals-- <= 0,
       );
       await export(health, DateTime(2030, 1, 16, 12));
-      expect(health.nights, isEmpty);
+      expect(health.nights.map((s) => s.end.day), [16]);
       await export(health, DateTime(2030, 1, 16, 12));
-      expect(health.nights.map((s) => s.end.day), [15, 16]);
+      expect(health.nights.map((s) => s.end.day), [16, 15]);
+      await export(health, DateTime(2030, 1, 16, 13));
+      expect(health.nights.map((s) => s.writes), [1, 1]);
+    });
+
+    test('a night that is always refused holds up no other', () async {
+      // The first night is half an hour longer than the others.
+      final health = _FakeHealth(
+        (type, value) => type != HealthDataType.SLEEP_SESSION || value < 480,
+      );
+      Future<(int, int)?> export(
+        DateTime until,
+      ) => HealthExport('ring', health: health).export([
+        for (final r in _wornUntil(until))
+          r.timestamp >=
+                      DateTime(2030, 1, 14, 22, 30).millisecondsSinceEpoch ~/
+                          1000 &&
+                  r.timestamp <
+                      DateTime(2030, 1, 14, 23).millisecondsSinceEpoch ~/ 1000
+              ? _at(
+                  DateTime.fromMillisecondsSinceEpoch(r.timestamp * 1000),
+                  asleep: true,
+                )
+              : r,
+      ]);
+      expect((await export(DateTime(2030, 1, 15, 12)))!.$2, 1);
+      expect(health.nights, isEmpty);
+      expect((await export(DateTime(2030, 1, 17, 12)))!.$2, 1);
+      expect(health.nights.map((s) => s.end.day), [16, 17]);
+    });
+
+    test('two rings worn on the same night keep their own sessions', () async {
+      final health = _FakeHealth((_, _) => true);
+      final worn = _wornUntil(DateTime(2030, 1, 15, 12));
+      await HealthExport('ring', health: health).export(worn);
+      await HealthExport('other', health: health).export(worn);
+      expect(health.nights.map((s) => s.writes), [1, 1]);
+      expect(health.ids.join(), isNot(contains('ring')));
+      expect(health.ids.join(), isNot(contains('other')));
     });
 
     test(
@@ -256,6 +295,10 @@ void main() {
     expect(await export(DateTime(2030, 1, 15, 12)), (1, 0));
     expect(await export(DateTime(2030, 1, 15, 13)), (0, 0));
     expect(health.offered, hasLength(1));
+    // Readings wait for their own permission.
+    health.granted = healthTypes.toSet();
+    final (n, _) = (await export(DateTime(2030, 1, 15, 13)))!;
+    expect(n, _wornUntil(DateTime(2030, 1, 15, 13)).length);
   });
 
   test('nights wait until sleep is allowed', () async {
@@ -269,5 +312,36 @@ void main() {
     health.granted = healthTypes.toSet();
     expect(await HealthExport('ring', health: health).export(worn), (2, 0));
     expect(health.nights, hasLength(2));
+  });
+
+  test('a type that was not allowed is sent once it is', () async {
+    final health = _FakeHealth(
+      (type, _) => type != HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
+    );
+    final records = [_record(0, hrv: 40), _record(1, hrv: 41)];
+    Future<(int, int)?> export() =>
+        HealthExport('ring', health: health).export(records);
+    expect(await export(), (2, 2));
+    health
+      ..offered.clear()
+      ..accept = (_, _) => true;
+    expect(await export(), (2, 0));
+    expect(health.offered, [
+      (HealthDataType.HEART_RATE_VARIABILITY_RMSSD, 40.0),
+      (HealthDataType.HEART_RATE_VARIABILITY_RMSSD, 41.0),
+    ]);
+    expect(await export(), (0, 0));
+  });
+
+  test('an older version\'s marker counts for every type', () async {
+    SharedPreferences.setMockInitialValues({
+      'healthExportedUntil_ring': _record(0).timestamp,
+    });
+    final health = _FakeHealth((_, _) => true);
+    final export = HealthExport('ring', health: health);
+    expect(await export.export([_record(0, hrv: 40), _record(1, hrv: 41)]), (
+      2,
+      0,
+    ));
   });
 }

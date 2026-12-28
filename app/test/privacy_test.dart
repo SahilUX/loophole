@@ -114,6 +114,8 @@ void main() {
             contains('records_'),
             contains('healthExportedUntil_'),
             contains('healthSleepUntil_'),
+            contains('healthSleepRefused_'),
+            contains('healthRingTag_'),
           ),
           reason: f.path,
         );

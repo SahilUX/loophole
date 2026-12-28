@@ -86,8 +86,6 @@ class RingScreen extends StatelessWidget {
           if (id?.size != null) 'Size ${id!.size}',
           if (ring.firmware != null) 'Firmware ${ring.firmware}',
         ];
-        final current =
-            appearance.value ?? MediaQuery.platformBrightnessOf(context);
 
         final top = [
           PressFill(
@@ -182,10 +180,10 @@ class RingScreen extends StatelessWidget {
 
         final bottom = [
           const SectionHeading('Appearance'),
-          Segmented<Brightness>(
-            values: const [Brightness.light, Brightness.dark],
-            labels: const ['Light', 'Dark'],
-            selected: current,
+          Segmented<ThemeMode>(
+            values: const [ThemeMode.system, ThemeMode.light, ThemeMode.dark],
+            labels: const ['System', 'Light', 'Dark'],
+            selected: appearance.value,
             onChanged: appearance.set,
           ),
           const SectionHeading('More'),
