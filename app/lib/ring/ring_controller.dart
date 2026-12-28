@@ -335,8 +335,9 @@ class RingController extends ChangeNotifier {
 
   /// Download history records newer than the last ones we have.
   ///
-  /// Like the commands below, true when it worked, false when it or a stop the ring was owed failed, and null when nothing was tried or the
-  /// ring changed meanwhile. The screens use this to tell the person who asked; automatic calls ignore it.
+  /// Like the commands below, true when it worked, false when it or a stop the ring was owed failed, and null when
+  /// nothing was tried or the ring changed meanwhile. The screens use this to tell the person who asked; automatic
+  /// calls ignore it.
   Future<bool?> sync() async {
     if (demo) {
       if (syncing || !connected) return null;
@@ -517,7 +518,8 @@ class RingController extends ChangeNotifier {
     await _liveSub?.cancel();
     final c = client;
     if (liveRunning && c != null) await _stop(c, _Sensor.live);
-    if (gen != _generation) return;
+    // On a new link, another session may be running by now.
+    if (gen != _generation || client != c) return;
     liveRunning = false;
     notifyListeners();
   }
@@ -667,7 +669,8 @@ class RingController extends ChangeNotifier {
     await _breathSub?.cancel();
     final c = client;
     if (breathRunning && c != null) await _stop(c, _Sensor.breath);
-    if (gen != _generation) return;
+    // On a new link, another session may be running by now.
+    if (gen != _generation || client != c) return;
     breathRunning = false;
     notifyListeners();
   }
