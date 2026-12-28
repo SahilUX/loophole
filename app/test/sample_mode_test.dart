@@ -357,7 +357,11 @@ void main() {
 
     ring.leaveDemo();
     _expectCleared(ring);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(ring.ringId, 'a');
+    expect(connects, 1);
     expect(ring.healthOn, isTrue);
     expect(_saved(prefs), saved);
+    await ring.forget();
   });
 }

@@ -80,18 +80,18 @@ The iOS app links HealthKit through the `health` package, so `ios/Runner/Info.pl
 
 For iOS, copy `ios/Flutter/Signing.example.xcconfig` to `ios/Flutter/Signing.local.xcconfig` and put in your Apple team ID. The copy is gitignored. `flutter build ios --no-codesign` builds without it.
 
-The icon's source is `docs/app-icon/icon.svg` (repository root). `docs/app-icon/render.py` makes the iOS icon (light, dark and tinted), the Android adaptive, themed and legacy icons, and masked previews from it; the file says how to run it.
+The icon's source is `docs/app-icon/icon.svg` (repository root). `docs/app-icon/render.py` makes the iOS icon (light, dark and tinted), the Android adaptive, themed and legacy icons, and masked previews from it; the file says how to run it. `docs/app-icon/launch.py` draws the iOS launch images.
 
 - Today: experimental recovery score from personal baselines, live heart rate, battery, steps, worn time, and guided breathing
 - Sleep: overnight estimate with a still/restless timeline, heart rate and HRV charts, and night history
 - Trends: 7 and 30 days of lowest heart rate, HRV, skin temperature, sleep and steps
-- Ring: the one settings page. Battery details, battery modes, SpO2 sensing, light or dark, the ring's activity log, CSV export, writing readings to Health Connect (Android) and About
+- Ring: the one settings page. Battery details, battery modes, SpO2 sensing, appearance (system, light or dark), the ring's activity log, CSV export, writing readings to Health Connect (Android) and About
 
 The look follows the 2026 redesign in `docs/redesign-2026.md`, with each platform's own navigation: the iOS tab bar and large titles on iPhone and iPad, Material's navigation bar and large app bar on Android. The type is Archivo, bundled in the app under the SIL Open Font License.
 
 ### Sample data and demo mode
 
-**Sample data** is for looking round the app without a ring. "Try with sample data" on the pairing page opens the app with generated readings (a fixed seed, not a real ring), and "Leave sample data" at the end of the Ring page goes back to pairing. Today and Ring show a "Sample data" chip meanwhile. It uses no Bluetooth, stores no readings and asks for no permission, though the pairing page itself asks for Bluetooth when it opens. CSV export, the home-screen widget, Health Connect and running in the background are off. The app doesn't remember it: a restart goes back to normal. It has unit tests, but I haven't tried it on a phone.
+**Sample data** is for looking round the app without a ring. "Try with sample data" on the pairing page opens the app with generated readings (a fixed seed, not a real ring), and "Leave sample data" at the end of the Ring page goes back to your saved ring, or to pairing if there is none. Today and Ring show a "Sample data" chip meanwhile. It uses no Bluetooth, stores no readings and asks for no permission, though the pairing page itself asks for Bluetooth when it opens. CSV export, the home-screen widget, Health Connect and running in the background are off. The app doesn't remember it: a restart goes back to normal. It has unit tests, but I haven't tried it on a phone.
 
 **Demo mode** is a separate build for screenshots on a simulator. `flutter run --dart-define=LOOPHOLE_DEMO=true` starts with the same generated readings, and no Bluetooth or Health Connect writes. It leaves out the chip and keeps the Ring page as it looks with a real ring. `--dart-define=LOOPHOLE_SCENE=` picks a state: `full` (default), `learning`, `empty`, `lost`, `pair`, `pair-none` or `pair-denied`. A normal build has demo mode off.
 
