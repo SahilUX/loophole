@@ -68,6 +68,10 @@ class RingController extends ChangeNotifier {
   bool _stopped = false;
   RecordStore? _store;
 
+  /// The last record fetched and stored, where the next sync resumes. [records] is sorted by time, so its last one can
+  /// be another.
+  Record? _lastStored;
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     ringId = prefs.getString('ringId');
@@ -78,12 +82,13 @@ class RingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load the stored history for the current ring; the newest stored record is where the next sync resumes.
+  /// Load the stored history for the current ring.
   Future<void> _openStore() async {
     _store = await RecordStore.open(ringName!);
-    records
-      ..clear()
-      ..addAll(await _store!.load());
+    final stored = await _store!.load();
+    _lastStored = stored.lastOrNull;
+    records.clear();
+    mergeRecords(records, stored);
   }
 
   static Future<bool> ensurePermissions() async {
@@ -204,13 +209,16 @@ class RingController extends ChangeNotifier {
       final (first, last) = await c.historyBounds();
       if (last != null) {
         final got = await fetchHistory(
-          newest: records.lastOrNull,
+          newest: _lastStored,
           first: first,
           last: last,
           request: c.records,
         );
-        final added = mergeRecords(records, got);
+        final added = newRecords(records, got);
+        // Stored first: if that fails, they must not look stored, or they are never asked for again.
         if (added.isNotEmpty) await _store?.append(added);
+        mergeRecords(records, added);
+        _lastStored = got.lastOrNull ?? _lastStored;
       }
     } catch (e) {
       message = 'Sync failed (${errorKind(e)}).';
