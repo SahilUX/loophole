@@ -84,4 +84,35 @@ void main() {
     expect(await export.export([_record(0), _record(1)]), (2, 0));
     expect(await export.export([_record(0), _record(1)]), (0, 0));
   });
+
+  test('a type that was not allowed is sent once it is', () async {
+    final health = _FakeHealth(
+      (type, _) => type != HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
+    );
+    final records = [_record(0, hrv: 40), _record(1, hrv: 41)];
+    Future<(int, int)> export() =>
+        HealthExport('ring', health: health).export(records);
+    expect(await export(), (2, 2));
+    health
+      ..offered.clear()
+      ..accept = (_, _) => true;
+    expect(await export(), (2, 0));
+    expect(health.offered, [
+      (HealthDataType.HEART_RATE_VARIABILITY_RMSSD, 40.0),
+      (HealthDataType.HEART_RATE_VARIABILITY_RMSSD, 41.0),
+    ]);
+    expect(await export(), (0, 0));
+  });
+
+  test('an older version\'s marker counts for every type', () async {
+    SharedPreferences.setMockInitialValues({
+      'healthExportedUntil_ring': _record(0).timestamp,
+    });
+    final health = _FakeHealth((_, _) => true);
+    final export = HealthExport('ring', health: health);
+    expect(await export.export([_record(0, hrv: 40), _record(1, hrv: 41)]), (
+      2,
+      0,
+    ));
+  });
 }
