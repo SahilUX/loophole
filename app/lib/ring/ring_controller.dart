@@ -317,8 +317,9 @@ class RingController extends ChangeNotifier {
 
   /// Download history records newer than the last ones we have.
   ///
-  /// Like the commands below, true when it worked, false when it or a stop the ring was owed failed, and null when nothing was tried or the
-  /// ring changed meanwhile. The screens use this to tell the person who asked; automatic calls ignore it.
+  /// Like the commands below, true when it worked, false when it or a stop the ring was owed failed, and null when
+  /// nothing was tried or the ring changed meanwhile. The screens use this to tell the person who asked; automatic
+  /// calls ignore it.
   Future<bool?> sync() async {
     if (demo) {
       if (syncing || !connected) return null;

@@ -508,13 +508,13 @@ void main() {
 
       test('an old link\'s stop does not end a session on the next', () async {
         final reply = Completer<void>();
-        final first = _FakeRing()..held['$sensor stop'] = reply;
-        final ring = inTurn([Future.value(first), Future.value(_FakeRing())]);
-        await ring.choose(_a);
-        await _settle();
+        final first = FakeRing()..held['$sensor stop'] = reply;
+        final ring = inTurn([Future.value(first), Future.value(FakeRing())]);
+        await ring.choose(ringA);
+        await settle();
         await start(ring);
         final stopping = stop(ring);
-        await _settle();
+        await settle();
         first.drop();
         await Future<void>.delayed(const Duration(milliseconds: 5100));
         await start(ring);
