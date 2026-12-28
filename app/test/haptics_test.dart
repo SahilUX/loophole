@@ -167,6 +167,31 @@ void main() {
       expect(played, [_error, _error]);
     });
 
+    testWidgets('an error when the ring has records and sends none', (t) async {
+      await today(t, FakeRing()..bounds = (1, 9));
+      await _tap(t, find.byTooltip('Sync now'));
+      expect(played, [_error]);
+      expect(find.textContaining('Sync failed'), findsOneWidget);
+    });
+
+    testWidgets('an error when a stop is still not confirmed', (t) async {
+      final fake = FakeRing()..silent.addAll(['live start', 'live stop']);
+      final ring = RingController()
+        ..client = fake
+        ..link = LinkState.connected;
+      await ring.startLiveHr();
+      await t.pump();
+      await _show(t, TodayScreen(ring: ring, openSleep: () {}));
+      await _tap(t, find.byTooltip('Sync now'));
+      expect(fake.count('live stop'), 2);
+      expect(played, [_error]);
+      expect(find.textContaining('didn\'t confirm'), findsOneWidget);
+      fake.silent.clear();
+      played.clear();
+      await _tap(t, find.byTooltip('Sync now'));
+      expect(played, [_success]);
+    });
+
     test('nothing for the syncs the app starts', () async {
       final fake = FakeRing();
       final ring = fakeController({'a': fake});
@@ -320,7 +345,8 @@ void main() {
         await _wait(t);
         expect(played, [_commit, works ? _success : _error]);
         await t.pumpWidget(const SizedBox());
-        await ring.forget();
+        // Not awaited: clearing the widget needs real time, which a widget test doesn't have.
+        unawaited(ring.forget());
         await t.pump(const Duration(seconds: 6)); // the wait before a retry
       });
     }

@@ -72,11 +72,40 @@ void main() {
       await settle();
     }
     await settle();
-    await ring.forget();
-    saving!.complete();
-    await update;
+    var forgotten = false;
+    final forget = ring.forget().then((_) => forgotten = true);
     await settle();
+    expect(forgotten, isFalse); // not before the widget is clear
+    saving!.complete();
+    await forget;
     expect(shown, isNull);
     expect(image.existsSync(), isFalse);
+    await update;
+  });
+
+  test(
+    'a widget left over from a forgotten ring goes at the next start',
+    () async {
+      await ring.updateWidget(force: true);
+      // As when the app is closed in the middle of forgetting: the pairing is gone, the widget is not.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('ringId');
+      await prefs.remove('ringName');
+      await fakeController({}).load();
+      await settle();
+      expect(shown, isNull);
+      expect(image.existsSync(), isFalse);
+      await ring.forget();
+    },
+  );
+
+  test('the widget of a saved ring stays at the next start', () async {
+    await ring.updateWidget(force: true);
+    final next = fakeController({'a': FakeRing()});
+    await next.load();
+    await settle();
+    expect(shown, image.path);
+    await next.forget();
+    await ring.forget();
   });
 }

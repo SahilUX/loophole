@@ -280,6 +280,7 @@ class _RecoveryBlock extends StatelessWidget {
             )
           else
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Stat(

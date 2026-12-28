@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-import '../ring/history.dart';
 import '../ring/protocol.dart';
 
 class RecordStore {
@@ -46,7 +45,8 @@ class RecordStore {
     byte29: a[11] as int,
   );
 
-  /// The stored records, sorted by time. Files written by older versions can hold a record more than once.
+  /// The records in the order they were stored, so the last one is where the next sync resumes. A record can be there
+  /// more than once, after a write that failed halfway or from an older version.
   Future<List<Record>> load() async {
     if (!await _file.exists()) return [];
     final stored = <Record>[];
@@ -58,9 +58,7 @@ class RecordStore {
         // skip a torn last line from an interrupted write
       }
     }
-    final out = <Record>[];
-    mergeRecords(out, stored);
-    return out;
+    return stored;
   }
 
   Future<void> append(Iterable<Record> records) async {
