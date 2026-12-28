@@ -39,6 +39,9 @@ class _FakeRing extends Fake implements RingClient {
   /// Commands the ring says no to.
   final refused = <String>{};
 
+  /// Commands whose answer waits for the completer.
+  final held = <String, Completer<void>>{};
+
   final breathing = StreamController<BreathSample>.broadcast();
 
   /// How far this ring's clock is from the phone's, in seconds.
@@ -46,6 +49,9 @@ class _FakeRing extends Fake implements RingClient {
 
   (int?, int?) bounds = (null, null);
   Future<List<Record>> history = Future.value(const []);
+
+  /// The indexes that records were asked for from.
+  final starts = <int>[];
   Future<List<LogEntry>> Function() log = () async => const [];
   Completer<String?>? lateSerial;
 
@@ -56,6 +62,8 @@ class _FakeRing extends Fake implements RingClient {
 
   Future<bool> _ask(String command) async {
     sent.add(command);
+    final wait = held[command];
+    if (wait != null) await wait.future;
     if (silent.contains(command)) throw TimeoutException(_secret);
     return !refused.contains(command);
   }
@@ -102,7 +110,11 @@ class _FakeRing extends Fake implements RingClient {
   }
 
   @override
-  Future<List<Record>> records(int start) => history;
+  Future<List<Record>> records(int start) {
+    starts.add(start);
+    return history;
+  }
+
   @override
   Future<List<LogEntry>> events() => log();
 
@@ -572,6 +584,78 @@ void main() {
         await ring.forget();
       });
 
+      test('a late refusal leaves a newer start\'s stop owed', () async {
+        final answer = Completer<void>();
+        final first = _FakeRing()
+          ..held['$sensor start'] = answer
+          ..refused.add('$sensor start');
+        final second = _FakeRing();
+        final ring = inTurn([Future.value(first), Future.value(second)]);
+        await ring.choose(_a);
+        await _settle();
+        final late = start(ring);
+        await ring.forget();
+        await ring.choose(_a);
+        await _settle();
+        await start(ring);
+        expect(running(ring), isTrue);
+        answer.complete();
+        await late;
+        await ring.forget();
+        expect(second.count('$sensor stop'), 1);
+      });
+
+      test('a late refusal does not bring back a confirmed stop', () async {
+        final answer = Completer<void>();
+        final fake = _FakeRing()..silent.add('$sensor stop');
+        final next = _FakeRing()
+          ..silent.add('$sensor stop')
+          ..refused.add('$sensor start')
+          ..held['$sensor start'] = answer;
+        final last = _FakeRing();
+        final ring = inTurn([
+          Future.value(fake),
+          Future.value(next),
+          Future.value(last),
+        ]);
+        await ring.choose(_a);
+        await _settle();
+        await start(ring);
+        await ring.forget(); // the stop stays owed
+        await ring.choose(_a);
+        await _settle();
+        final late = start(ring);
+        next.silent.clear();
+        await ring.forget(); // confirmed here
+        answer.complete();
+        await late;
+        await ring.choose(_a);
+        await _settle();
+        expect(last.count('$sensor stop'), 0);
+        await ring.forget();
+      });
+
+      test(
+        'a session ends with its link, and a new link sends its stop first',
+        () async {
+          final first = _FakeRing(), second = _FakeRing();
+          final ring = inTurn([Future.value(first), Future.value(second)]);
+          await ring.choose(_a);
+          await _settle();
+          await start(ring);
+          first.drop();
+          await _settle();
+          expect(running(ring), isFalse);
+          await Future<void>.delayed(const Duration(milliseconds: 5100));
+          expect(ring.client, second);
+          expect(second.sent.first, '$sensor stop');
+          expect(second.count('$sensor stop'), 1);
+          await start(ring);
+          expect(running(ring), isTrue);
+          await ring.forget();
+        },
+      );
+
       test('two starts at once send one', () async {
         final fake = _FakeRing();
         final ring = _controller({'a': fake});
@@ -741,6 +825,37 @@ void main() {
       await ring.sync();
       expect(ring.records, hasLength(2));
       expect(store.kept, hasLength(2));
+      await ring.forget();
+    });
+
+    test('after the ring\'s clock moved back, the next sync goes on', () async {
+      Record at(int index, int time) => Record(
+        index: index,
+        timestamp: fakeTime + time,
+        hr: 61,
+        rmssdMs: 42,
+        spo2: 97,
+        pulseConfidence: 3,
+        skinTempC: 30.5,
+        secondTempC: null,
+        motion: 5,
+        steps: 12,
+        byte28: 0,
+        byte29: 0,
+      );
+      final old = at(20, 9000), a = at(21, 300), b = at(22, 600);
+      final fake = _FakeRing()
+        ..bounds = (10, 22)
+        ..history = Future.value([old, a]); // cut short
+      final store = _MemoryStore()..kept.add(old);
+      final ring = _controller({'a': fake}, {'first': store});
+      await ring.choose(_a);
+      await _settle();
+      fake.history = Future.value([a, b]);
+      await ring.sync();
+      expect(fake.starts, [20, 21]);
+      expect(ring.records, [a, b, old]);
+      expect(store.kept, [old, a, b]);
       await ring.forget();
     });
 

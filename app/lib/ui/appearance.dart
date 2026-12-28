@@ -1,33 +1,24 @@
-// Light or dark, both in the brand palette. There is no "use system colours" option (design.md 1e.4): until the
-// person picks one, the app starts in whichever of the two the phone is in.
+// The app's own light and dark themes, both in the brand palette. System follows the phone's light or dark setting,
+// never its colours.
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class Appearance extends ValueNotifier<Brightness?> {
-  Appearance() : super(null);
+class Appearance extends ValueNotifier<ThemeMode> {
+  Appearance() : super(ThemeMode.system);
 
   static const _key = 'appearance';
 
   Future<void> load() async {
     final v = (await SharedPreferences.getInstance()).getString(_key);
     value = switch (v) {
-      'light' => Brightness.light,
-      'dark' => Brightness.dark,
-      _ => null,
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
     };
   }
 
-  Future<void> set(Brightness b) async {
-    value = b;
-    await (await SharedPreferences.getInstance()).setString(
-      _key,
-      b == Brightness.dark ? 'dark' : 'light',
-    );
+  Future<void> set(ThemeMode mode) async {
+    value = mode;
+    await (await SharedPreferences.getInstance()).setString(_key, mode.name);
   }
-
-  ThemeMode get mode => switch (value) {
-    Brightness.light => ThemeMode.light,
-    Brightness.dark => ThemeMode.dark,
-    null => ThemeMode.system,
-  };
 }
