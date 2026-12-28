@@ -1,7 +1,8 @@
 // Fetching new history records and merging them into the stored ones, apart from Bluetooth and storage.
 import 'protocol.dart';
 
-/// The records to merge after [newest], the newest one stored. [first] and [last] are the ring's record range, and
+/// The records to merge after [newest], the last one fetched and stored: not always the one with the latest time,
+/// because the ring's clock can move back. The reply's last record is the next [newest]. [first] and [last] are the ring's record range, and
 /// [request] asks the ring for its records from an index on.
 ///
 /// The reply should begin with [newest] itself. If it has records but not that one, the ring was reset and has counted
@@ -40,18 +41,22 @@ Future<List<Record>> _requestRange(
   return stoppedAtEnd ? [...got, ...await request(0)] : got;
 }
 
-/// Adds the records of [got] that [records] doesn't have yet, keeps [records] sorted by time, and returns the added
-/// ones. The index alone doesn't identify a record: it may wrap or restart.
-List<Record> mergeRecords(List<Record> records, Iterable<Record> got) {
+/// The records of [got] that [records] doesn't have yet, each once and in the order of [got]. The index alone
+/// doesn't identify a record: it may wrap or restart.
+List<Record> newRecords(List<Record> records, Iterable<Record> got) {
   final seen = {for (final r in records) (r.index, r.timestamp)};
-  final added = [
+  return [
     for (final r in got)
       if (seen.add((r.index, r.timestamp))) r,
   ];
+}
+
+/// Adds the [newRecords] of [got] to [records], and keeps [records] sorted by time.
+void mergeRecords(List<Record> records, Iterable<Record> got) {
+  final added = newRecords(records, got);
   if (added.isNotEmpty) {
     records
       ..addAll(added)
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
   }
-  return added;
 }

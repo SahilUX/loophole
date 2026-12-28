@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,6 +81,7 @@ class BrandPage extends StatelessWidget {
           if (onRefresh != null)
             CupertinoSliverRefreshControl(onRefresh: onRefresh),
           content,
+          const _TitleRoom(),
         ],
       );
     } else {
@@ -114,6 +117,29 @@ class BrandPage extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Empty space at the end of a page that is only a little taller than the screen. Without it, the page stops
+/// scrolling while the iOS large title is half folded, and the title rests cut in two.
+class _TitleRoom extends StatelessWidget {
+  const _TitleRoom();
+
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) {
+      // The large title's height, private in cupertino_ui 1.1.8 (nav_bar.dart): it grows by a third of the text
+      // scale, and there is no large title in landscape.
+      final f = MediaQuery.textScalerOf(context).scale(52) / 52;
+      final title = MediaQuery.orientationOf(context) == Orientation.portrait
+          ? 52 * (f < 1 ? math.max(0.9, f) : 1 + (f - 1) / 3)
+          : 0.0;
+      final scroll =
+          constraints.precedingScrollExtent -
+          constraints.viewportMainAxisExtent;
+      final room = scroll > 0.5 && scroll < title ? title - scroll : 0.0;
+      return SliverToBoxAdapter(child: SizedBox(height: room));
+    },
+  );
 }
 
 /// The iOS back button: a chevron and the previous page's title. Drawn here with the Material chevron, so the
