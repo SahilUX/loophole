@@ -14,6 +14,7 @@ const appBuild = '3';
 const websiteUrl = 'https://sahilsaleem.com';
 const privacyUrl = 'https://sahilsaleem.com/apps/loophole/privacy';
 const sourceUrl = 'https://github.com/SahilUX/loophole';
+const supportUrl = 'https://pay.ziina.com/sahil';
 const feedbackAddress = 'support@sahilsaleem.com'; // public-ok: the owner's published support address (D18)
 
 /// Opens a link in the browser or the mail app. The app itself sends nothing.
@@ -133,6 +134,15 @@ class AboutScreen extends StatelessWidget {
               external: true,
               onTap: () => openLink(context, Uri.parse(sourceUrl)),
             ),
+            // Not on iOS: App Review treats a tip to the developer as an In-App Purchase.
+            if (defaultTargetPlatform == TargetPlatform.android)
+              ListRow(
+                leading: Icons.favorite_outline,
+                title: 'Support my work',
+                subtitle: 'Optional, and unlocks nothing',
+                external: true,
+                onTap: () => openLink(context, Uri.parse(supportUrl)),
+              ),
           ],
         ),
         const SizedBox(height: 24),
