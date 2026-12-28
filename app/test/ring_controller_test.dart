@@ -434,6 +434,78 @@ void main() {
         await ring.forget();
       });
 
+      test('a late refusal leaves a newer start\'s stop owed', () async {
+        final answer = Completer<void>();
+        final first = FakeRing()
+          ..held['$sensor start'] = answer
+          ..refused.add('$sensor start');
+        final second = FakeRing();
+        final ring = inTurn([Future.value(first), Future.value(second)]);
+        await ring.choose(ringA);
+        await settle();
+        final late = start(ring);
+        await ring.forget();
+        await ring.choose(ringA);
+        await settle();
+        await start(ring);
+        expect(running(ring), isTrue);
+        answer.complete();
+        await late;
+        await ring.forget();
+        expect(second.count('$sensor stop'), 1);
+      });
+
+      test('a late refusal does not bring back a confirmed stop', () async {
+        final answer = Completer<void>();
+        final fake = FakeRing()..silent.add('$sensor stop');
+        final next = FakeRing()
+          ..silent.add('$sensor stop')
+          ..refused.add('$sensor start')
+          ..held['$sensor start'] = answer;
+        final last = FakeRing();
+        final ring = inTurn([
+          Future.value(fake),
+          Future.value(next),
+          Future.value(last),
+        ]);
+        await ring.choose(ringA);
+        await settle();
+        await start(ring);
+        await ring.forget(); // the stop stays owed
+        await ring.choose(ringA);
+        await settle();
+        final late = start(ring);
+        next.silent.clear();
+        await ring.forget(); // confirmed here
+        answer.complete();
+        await late;
+        await ring.choose(ringA);
+        await settle();
+        expect(last.count('$sensor stop'), 0);
+        await ring.forget();
+      });
+
+      test(
+        'a session ends with its link, and a new link sends its stop first',
+        () async {
+          final first = FakeRing(), second = FakeRing();
+          final ring = inTurn([Future.value(first), Future.value(second)]);
+          await ring.choose(ringA);
+          await settle();
+          await start(ring);
+          first.drop();
+          await settle();
+          expect(running(ring), isFalse);
+          await Future<void>.delayed(const Duration(milliseconds: 5100));
+          expect(ring.client, second);
+          expect(second.sent.first, '$sensor stop');
+          expect(second.count('$sensor stop'), 1);
+          await start(ring);
+          expect(running(ring), isTrue);
+          await ring.forget();
+        },
+      );
+
       test('two starts at once send one', () async {
         final fake = FakeRing();
         final ring = fakeController({'a': fake});
@@ -606,6 +678,37 @@ void main() {
       await ring.forget();
     });
 
+    test('after the ring\'s clock moved back, the next sync goes on', () async {
+      Record at(int index, int time) => Record(
+        index: index,
+        timestamp: fakeTime + time,
+        hr: 61,
+        rmssdMs: 42,
+        spo2: 97,
+        pulseConfidence: 3,
+        skinTempC: 30.5,
+        secondTempC: null,
+        motion: 5,
+        steps: 12,
+        byte28: 0,
+        byte29: 0,
+      );
+      final old = at(20, 9000), a = at(21, 300), b = at(22, 600);
+      final fake = FakeRing()
+        ..bounds = (10, 22)
+        ..history = Future.value([old, a]); // cut short
+      final store = MemoryStore()..kept.add(old);
+      final ring = fakeController({'a': fake}, {'first': store});
+      await ring.choose(ringA);
+      await settle();
+      fake.history = Future.value([a, b]);
+      await ring.sync();
+      expect(fake.starts, [20, 21]);
+      expect(ring.records, [a, b, old]);
+      expect(store.kept, [old, a, b]);
+      await ring.forget();
+    });
+
     test('a message that appears during the sync stays', () async {
       final reply = Completer<List<Record>>();
       final ring = RingController()
@@ -614,7 +717,7 @@ void main() {
           ..history = reply.future);
       final done = ring.sync();
       ring.message = 'Something else.';
-      reply.complete(const []);
+      reply.complete([storedRecord(1)]);
       await done;
       expect(ring.message, 'Something else.');
     });

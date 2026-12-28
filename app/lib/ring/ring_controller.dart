@@ -116,6 +116,10 @@ class RingController extends ChangeNotifier {
   /// Goes up whenever the ring changes. Work that began under an older number must not touch the state.
   int _generation = 0;
 
+  /// The last record fetched and stored, where the next sync resumes. [records] is sorted by time, so its last one can
+  /// be another.
+  Record? _lastStored;
+
   Future<void> load() async {
     final gen = ++_generation;
     final prefs = await SharedPreferences.getInstance();
@@ -130,16 +134,16 @@ class RingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load the stored history for the current ring; the newest stored record is where the next sync resumes.
+  /// Load the stored history for the current ring.
   Future<void> _openStore() async {
     final gen = _generation;
     final store = await openStore(ringName!);
     final stored = await store.load();
     if (gen != _generation) return;
     _store = store;
-    records
-      ..clear()
-      ..addAll(stored);
+    _lastStored = stored.lastOrNull;
+    records.clear();
+    mergeRecords(records, stored);
   }
 
   static Future<bool> ensurePermissions() async {
@@ -192,8 +196,6 @@ class RingController extends ChangeNotifier {
   void _reset() {
     _generation++;
     _closeLink();
-    _breathStop?.cancel();
-    _breathSub?.cancel();
     _demoLive?.cancel();
     _demoBreath?.cancel();
     demo = false;
@@ -214,22 +216,25 @@ class RingController extends ChangeNotifier {
     _liveStarting = false;
     breath = null;
     breathHr.clear();
-    breathRunning = false;
     _breathStarting = false;
     syncing = false;
     healthStatus = null;
     message = null;
     records.clear();
     _store = null;
+    _lastStored = null;
   }
 
-  /// Drops what belongs to one connection.
+  /// Drops what belongs to one connection. A measurement ends with it, and its stop stays owed.
   void _closeLink() {
     _autoSync?.cancel();
     _stateSub?.cancel();
     _liveSub?.cancel();
     _liveStop?.cancel();
     liveRunning = false;
+    _breathSub?.cancel();
+    _breathStop?.cancel();
+    breathRunning = false;
     client = null;
   }
 
@@ -312,7 +317,7 @@ class RingController extends ChangeNotifier {
 
   /// Download history records newer than the last ones we have.
   ///
-  /// Like the commands below, true when it worked, false when it failed, and null when nothing was tried or the
+  /// Like the commands below, true when it worked, false when it or a stop the ring was owed failed, and null when nothing was tried or the
   /// ring changed meanwhile. The screens use this to tell the person who asked; automatic calls ignore it.
   Future<bool?> sync() async {
     if (demo) {
@@ -335,27 +340,29 @@ class RingController extends ChangeNotifier {
     notifyListeners();
     try {
       final stopped = await _sendOwedStops(c);
+      ok = stopped;
       final offset = await _readClockOffset(c);
       if (gen != _generation) return null;
       clockOffset = offset;
       final (first, last) = await c.historyBounds();
       if (last != null) {
         final got = await fetchHistory(
-          newest: records.lastOrNull,
+          newest: _lastStored,
           first: first,
           last: last,
           request: c.records,
         );
         if (gen != _generation) return null;
-        final added = mergeRecords(records, got);
-        try {
-          if (added.isNotEmpty) await _store?.append(added);
-        } catch (_) {
-          // Kept only in memory, they would look stored and never be asked for again.
-          final unsaved = added.toSet();
-          records.removeWhere(unsaved.contains);
-          rethrow;
+        if (got.isEmpty) {
+          // The range says there are records, and a reply begins with a known one, so this is no answer.
+          throw TimeoutException('no history');
         }
+        final added = newRecords(records, got);
+        // Stored first: if that fails, they must not look stored, or they are never asked for again.
+        if (added.isNotEmpty) await _store?.append(added);
+        if (gen != _generation) return null;
+        mergeRecords(records, added);
+        _lastStored = got.last;
       }
       // A message that appeared while syncing is about something else.
       if (gen == _generation && stopped && message == oldMessage) {
@@ -434,10 +441,10 @@ class RingController extends ChangeNotifier {
     var stopping = false;
     final key = (c.deviceId, _Sensor.live);
     final owed = _owedStops[key];
-    _owedStops[key] = Object();
+    final mine = _owedStops[key] = Object();
     try {
       final ok = await c.startLiveHr();
-      if (!ok) _restoreOwedStop(key, owed);
+      if (!ok) _restoreOwedStop(key, mine, owed);
       if (client != c) return null;
       if (!ok) {
         message =
@@ -582,9 +589,9 @@ class RingController extends ChangeNotifier {
       breathHr.clear();
       breath = null;
       final owed = _owedStops[key];
-      _owedStops[key] = Object();
+      final mine = _owedStops[key] = Object();
       final ok = await c.startBreath();
-      if (!ok) _restoreOwedStop(key, owed);
+      if (!ok) _restoreOwedStop(key, mine, owed);
       if (client != c) return null;
       if (!ok) {
         message = 'The ring refused breathing mode.';
@@ -671,8 +678,10 @@ class RingController extends ChangeNotifier {
     return ok;
   }
 
-  /// The ring refused to start, so only a stop that was [owed] before is owed now.
-  void _restoreOwedStop((String, _Sensor) key, Object? owed) {
+  /// The ring refused the start that put in [mine], so only a stop that was [owed] before is owed now. A late
+  /// refusal changes nothing: a newer start may own the entry by then, or the stop was confirmed.
+  void _restoreOwedStop((String, _Sensor) key, Object mine, Object? owed) {
+    if (!identical(_owedStops[key], mine)) return;
     if (owed == null) {
       _owedStops.remove(key);
     } else {

@@ -156,26 +156,62 @@ void main() {
 
   test('merge adds only new records and sorts by time', () {
     final records = [rec(65535, 0), rec(0, 5)];
-    final added = mergeRecords(records, [
+    final got = [
       rec(0, 5),
       rec(2, 15),
       rec(1, 10),
       rec(1, 10),
       rec(0, 20), // an old index after a reset
-    ]);
+    ];
+    final added = newRecords(records, got);
+    mergeRecords(records, got);
     expect(ids(added), [(2, 15), (1, 10), (0, 20)]);
     expect(ids(records), [(65535, 0), (0, 5), (1, 10), (2, 15), (0, 20)]);
-    expect(mergeRecords(records, added), isEmpty);
+    expect(newRecords(records, added), isEmpty);
+    mergeRecords(records, added);
     expect(records, hasLength(5));
   });
 
-  test('loading a file drops duplicates and sorts by time', () async {
+  test('a file gives the records back in the order they were stored', () async {
     final dir = await Directory.systemTemp.createTemp('loophole_test');
     addTearDown(() => dir.delete(recursive: true));
     final store = RecordStore(File('${dir.path}/records.jsonl'));
     expect(await store.load(), isEmpty);
     await store.append([rec(7, 5), rec(8, 10)]);
     await store.append([rec(7, 5), rec(8, 10), rec(7, 60), rec(6, 0)]);
-    expect(ids(await store.load()), [(6, 0), (7, 5), (8, 10), (7, 60)]);
+    final stored = await store.load();
+    expect(ids(stored).last, (6, 0));
+    final records = <Record>[];
+    mergeRecords(records, stored);
+    expect(ids(records), [(6, 0), (7, 5), (8, 10), (7, 60)]);
+  });
+
+  test('the ring\'s clock moved back: a cut-off reply is continued', () async {
+    final dir = await Directory.systemTemp.createTemp('loophole_test');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = RecordStore(File('${dir.path}/records.jsonl'));
+    // The clock went back by 100 minutes after record 20. The ring sends three records per reply.
+    final ring = [
+      rec(20, 200),
+      for (var i = 21; i <= 26; i++) rec(i, 100 + (i - 21) * 5),
+    ];
+    await store.append([ring.first]);
+    final asked = <int>[];
+    // Each round starts from the file, as after a restart.
+    for (var round = 0; round < 3; round++) {
+      final stored = await store.load();
+      final got = await fetchHistory(
+        newest: stored.last,
+        first: 10,
+        last: 26,
+        request: (start) async {
+          asked.add(start);
+          return ring.where((r) => r.index >= start).take(3).toList();
+        },
+      );
+      await store.append(newRecords(stored, got));
+    }
+    expect(asked, [20, 22, 24]);
+    expect(ids(await store.load()), ids(ring));
   });
 }

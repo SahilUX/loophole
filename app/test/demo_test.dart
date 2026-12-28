@@ -45,7 +45,7 @@ void main() {
       );
     }
     final ring = RingController();
-    seedDemo(ring, scene: 'full');
+    seedDemo(ring, scene: 'full', wholeDay: false);
     expect(
       ring.records.last.timestamp,
       lessThanOrEqualTo(DateTime.now().millisecondsSinceEpoch ~/ 1000),

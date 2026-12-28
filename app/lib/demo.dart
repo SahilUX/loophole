@@ -78,8 +78,8 @@ void seedDemo(RingController ring, {String? scene, bool wholeDay = kDemo}) {
   ring.demoReady();
 }
 
-/// One record every 5 minutes: [nights] nights and days before now, plus today so far. [wholeDay] runs to mid-afternoon at any hour, so
-/// the screenshots of a demo build show a full night and part of a day.
+/// One record every 5 minutes: [nights] nights and days before now, plus today so far. [wholeDay] runs to
+/// mid-afternoon at any hour, so the screenshots of a demo build show a full night and part of a day.
 @visibleForTesting
 List<Record> demoRecords({
   required int nights,
@@ -89,7 +89,7 @@ List<Record> demoRecords({
   final rnd = math.Random(7);
   final clock = now ?? DateTime.now();
   final today = DateTime(clock.year, clock.month, clock.day);
-  final afternoon = today.add(const Duration(hours: 15, minutes: 30));
+  final afternoon = DateTime(clock.year, clock.month, clock.day, 15, 30);
   final end = wholeDay && clock.isBefore(afternoon) ? afternoon : clock;
   final from = nights == 0
       ? today.add(const Duration(hours: 7))
