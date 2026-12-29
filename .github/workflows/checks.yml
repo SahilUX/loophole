@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: 3.50.4
@@ -83,12 +83,14 @@ jobs:
           mkdir out
           # zipalign copies the entries but not the signing block, and nothing older signs an app for Android 12 and up.
           "$tools/zipalign" -P 16 4 app/build/app/outputs/flutter-apk/app-release.apk out/loophole-unsigned.apk
-          if "$tools/apksigner" verify out/loophole-unsigned.apk; then echo "Still signed"; exit 1; fi
+          if result=$("$tools/apksigner" verify out/loophole-unsigned.apk 2>&1); then echo "Still signed"; exit 1; fi
+          # What it says about an APK with no signature at all, so that any other failure stops the build.
+          grep -F 'Missing META-INF/MANIFEST.MF' <<< "$result"
           "$tools/aapt2" dump badging out/loophole-unsigned.apk | grep '^package:'
           echo "$GITHUB_SHA" > out/commit.txt
           (cd out && sha256sum loophole-unsigned.apk | tee loophole-unsigned.apk.sha256)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, public-ok: a commit
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         with:
           name: loophole-unsigned-apk
           path: out/
