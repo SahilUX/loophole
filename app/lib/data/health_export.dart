@@ -175,7 +175,8 @@ class HealthExport {
 
     for (final t in allowed.where((t) => t != HealthDataType.SLEEP_SESSION)) {
       if (written.contains(t) || !refused.contains(t)) {
-        await prefs.setInt(_key(t), newest);
+        // The newest reading can be older than one sent before.
+        await prefs.setInt(_key(t), math.max(since[t]!, newest));
       }
     }
     if (!allowed.contains(HealthDataType.SLEEP_SESSION)) return (n, skipped);

@@ -347,6 +347,16 @@ void main() {
     expect(await export(), (0, 0));
   });
 
+  test('a list without the latest readings sends nothing twice', () async {
+    final health = _FakeHealth((_, _) => true);
+    final export = HealthExport('ring', health: health);
+    final all = [_record(0), _record(1), _record(2)];
+    expect(await export.export(all), (3, 0));
+    expect(await export.export(all.sublist(0, 2)), (0, 0));
+    expect(await export.export(all), (0, 0));
+    expect(health.offered, hasLength(3));
+  });
+
   test('an older version\'s marker counts for every type', () async {
     SharedPreferences.setMockInitialValues({
       'healthExportedUntil_ring': _record(0).timestamp,
