@@ -157,7 +157,11 @@ class RingController extends ChangeNotifier {
         r[Permission.bluetoothConnect]!.isGranted;
   }
 
-  Future<void> choose(FoundRing ring) async {
+  /// [onFirstConnect] hears once how the first try to connect went, and nothing if the ring is forgotten first.
+  Future<void> choose(
+    FoundRing ring, {
+    void Function(bool connected)? onFirstConnect,
+  }) async {
     final forgotten = forget(notify: false);
     final gen = _generation; // forget() has already moved it on
     await forgotten;
@@ -172,7 +176,7 @@ class RingController extends ChangeNotifier {
     ringName = ring.name;
     await _openStore();
     if (gen != _generation) return;
-    unawaited(_connectLoop());
+    unawaited(_connectLoop(onFirstConnect));
     notifyListeners();
   }
 
@@ -234,7 +238,7 @@ class RingController extends ChangeNotifier {
     client = null;
   }
 
-  Future<void> _connectLoop() async {
+  Future<void> _connectLoop([void Function(bool connected)? onFirstTry]) async {
     final gen = ++_generation;
     while (gen == _generation && ringId != null) {
       link = LinkState.connecting;
@@ -256,12 +260,16 @@ class RingController extends ChangeNotifier {
         });
         notifyListeners();
         unawaited(_afterConnect(c));
+        onFirstTry?.call(true);
+        onFirstTry = null;
         // The ring writes a record every few minutes; pull them while we're connected.
         _autoSync = Timer.periodic(const Duration(minutes: 10), (_) => sync());
         await c.disconnected;
       } catch (e) {
         if (gen != _generation) return;
         message = 'Can\'t reach your ring. Is it nearby, and not connected to another phone?';
+        onFirstTry?.call(false);
+        onFirstTry = null;
       }
       if (gen != _generation) return;
       _closeLink();
@@ -308,28 +316,34 @@ class RingController extends ChangeNotifier {
   }
 
   /// Download history records newer than the last ones we have.
-  Future<void> sync() async {
+  ///
+  /// Like the commands below, true when it worked, false when it or a stop the ring was owed failed, and null when
+  /// nothing was tried or the ring changed meanwhile. The screens use this to tell the person who asked; automatic
+  /// calls ignore it.
+  Future<bool?> sync() async {
     if (demo) {
-      if (syncing || !connected) return;
+      if (syncing || !connected) return null;
       final gen = _generation;
       syncing = true;
       notifyListeners();
       await Future<void>.delayed(const Duration(milliseconds: 1500));
-      if (gen != _generation) return;
+      if (gen != _generation) return null;
       syncing = false;
       notifyListeners();
-      return;
+      return true;
     }
     final c = client;
-    if (c == null || syncing) return;
+    if (c == null || syncing) return null;
     final gen = _generation;
     final oldMessage = message;
+    var ok = true;
     syncing = true;
     notifyListeners();
     try {
       final stopped = await _sendOwedStops(c);
+      ok = stopped;
       final offset = await _readClockOffset(c);
-      if (gen != _generation) return;
+      if (gen != _generation) return null;
       clockOffset = offset;
       final (first, last) = await c.historyBounds();
       if (last != null) {
@@ -339,19 +353,28 @@ class RingController extends ChangeNotifier {
           last: last,
           request: c.records,
         );
-        if (gen != _generation) return;
+        if (gen != _generation) return null;
+        if (got.isEmpty) {
+          // The range says there are records, and a reply begins with a known one, so this is no answer.
+          throw TimeoutException('no history');
+        }
         final added = newRecords(records, got);
         // Stored first: if that fails, they must not look stored, or they are never asked for again.
         if (added.isNotEmpty) await _store?.append(added);
-        if (gen != _generation) return;
+        if (gen != _generation) return null;
         mergeRecords(records, added);
-        _lastStored = got.lastOrNull ?? _lastStored;
+        _lastStored = got.last;
+        if (first != null && first > last && got.last.index == 0xFFFF) {
+          // The range goes on from 0, and that part didn't come.
+          throw TimeoutException('no history from 0');
+        }
       }
       // A message that appeared while syncing is about something else.
       if (gen == _generation && stopped && message == oldMessage) {
         message = null;
       }
     } catch (e) {
+      ok = false;
       if (gen == _generation) message = 'Sync failed (${errorKind(e)}).';
     } finally {
       if (gen == _generation) {
@@ -359,7 +382,8 @@ class RingController extends ChangeNotifier {
         notifyListeners();
       }
     }
-    if (healthOn && gen == _generation) await exportHealth();
+    if (healthOn && gen == _generation) unawaited(exportHealth());
+    return gen == _generation ? ok : null;
   }
 
   /// Null when the ring doesn't say: that must not stop a sync.
@@ -372,30 +396,36 @@ class RingController extends ChangeNotifier {
     }
   }
 
-  Future<void> setMode(BatteryMode m) async {
+  Future<bool?> setMode(BatteryMode m) async {
     if (demo) {
       mode = m;
       notifyListeners();
-      return;
+      return true;
     }
     final c = client;
-    if (c == null) return;
+    if (c == null) return null;
     final gen = _generation;
+    var ok = false;
     try {
-      final ok = await c.setMode(m);
-      if (gen != _generation) return;
+      ok = await c.setMode(m);
+      if (gen != _generation) return null;
       if (ok) mode = m;
       message = ok ? null : 'The ring refused that mode change.';
     } catch (e) {
-      if (gen != _generation) return;
+      if (gen != _generation) return null;
       message = 'The mode change failed (${errorKind(e)}).';
     }
     notifyListeners();
+    return ok;
   }
 
-  Future<void> startLiveHr() async {
+  /// A start, or the stop after a failed one, still waits for the ring: another start would be ignored.
+  bool get liveStarting => _liveStarting;
+  bool get breathStarting => _breathStarting;
+
+  Future<bool?> startLiveHr() async {
     if (demo) {
-      if (liveRunning || !connected) return;
+      if (liveRunning || !connected) return null;
       liveRunning = true;
       var n = 0;
       _demoLive = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -405,34 +435,44 @@ class RingController extends ChangeNotifier {
       });
       _liveStop = Timer(const Duration(minutes: 2), stopLiveHr);
       notifyListeners();
-      return;
+      return true;
     }
     final c = client;
-    if (c == null || liveRunning || _liveStarting || _breathStarting) return;
+    if (c == null || liveRunning || _liveStarting || _breathStarting) {
+      return null;
+    }
     final gen = _generation;
     _liveStarting = true;
+    var stopping = false;
     final key = (c.deviceId, _Sensor.live);
     final owed = _owedStops[key];
     final mine = _owedStops[key] = Object();
     try {
       final ok = await c.startLiveHr();
       if (!ok) _restoreOwedStop(key, mine, owed);
-      if (client != c) return;
+      if (client != c) return null;
       if (!ok) {
         message =
             'The ring refused live heart rate. Critical mode may block it.';
         notifyListeners();
-        return;
+        return false;
       }
     } catch (e) {
-      if (gen != _generation) return;
+      if (gen != _generation) return null;
       message = 'Live heart rate didn\'t start (${errorKind(e)}).';
       notifyListeners();
-      // The ring may have started without answering.
-      if (client == c) await _stop(c, _Sensor.live);
-      return;
+      // The ring may have started without answering. The person hears of the failure now; no start until the stop ends.
+      if (client == c) {
+        stopping = true;
+        unawaited(
+          _stop(c, _Sensor.live).whenComplete(() {
+            if (gen == _generation) _liveStarting = false;
+          }),
+        );
+      }
+      return false;
     } finally {
-      if (gen == _generation) _liveStarting = false;
+      if (!stopping && gen == _generation) _liveStarting = false;
     }
     message = null;
     liveRunning = true;
@@ -445,6 +485,7 @@ class RingController extends ChangeNotifier {
       stopLiveHr,
     ); // never leave the sensors running
     notifyListeners();
+    return true;
   }
 
   Future<void> stopLiveHr() async {
@@ -460,18 +501,19 @@ class RingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setSpo2(bool on) async {
+  Future<bool?> setSpo2(bool on) async {
     if (demo) {
       spo2On = on;
       notifyListeners();
-      return;
+      return true;
     }
     final c = client;
-    if (c == null) return;
+    if (c == null) return null;
     final gen = _generation;
+    var ok = false;
     try {
-      final ok = await c.setSpo2(on);
-      if (gen != _generation) return;
+      ok = await c.setSpo2(on);
+      if (gen != _generation) return null;
       if (ok) {
         spo2On = on;
         message = null;
@@ -479,10 +521,11 @@ class RingController extends ChangeNotifier {
         message = 'The ring refused that SpO2 change.';
       }
     } catch (e) {
-      if (gen != _generation) return;
+      if (gen != _generation) return null;
       message = 'The SpO2 change failed (${errorKind(e)}).';
     }
     notifyListeners();
+    return ok;
   }
 
   Future<void> loadEvents() async {
@@ -518,12 +561,12 @@ class RingController extends ChangeNotifier {
   }
 
   /// Breathing mode streams HR about once a second; it uses the sensors, so it always stops after [length].
-  Future<void> startBreath(Duration length) async {
+  Future<bool?> startBreath(Duration length) async {
     if (demo) {
-      if (breathRunning || !connected) return;
+      if (breathRunning || !connected) return null;
       final gen = _generation;
       if (liveRunning) await stopLiveHr();
-      if (gen != _generation) return;
+      if (gen != _generation) return null;
       breathHr.clear();
       breathRunning = true;
       var n = 0;
@@ -536,37 +579,47 @@ class RingController extends ChangeNotifier {
       });
       _breathStop = Timer(length, stopBreath);
       notifyListeners();
-      return;
+      return true;
     }
     final c = client;
-    if (c == null || breathRunning || _breathStarting || _liveStarting) return;
+    if (c == null || breathRunning || _breathStarting || _liveStarting) {
+      return null;
+    }
     final gen = _generation;
     _breathStarting = true;
+    var stopping = false;
     final key = (c.deviceId, _Sensor.breath);
     try {
       if (liveRunning) await stopLiveHr();
-      if (client != c) return;
+      if (client != c) return null;
       breathHr.clear();
       breath = null;
       final owed = _owedStops[key];
       final mine = _owedStops[key] = Object();
       final ok = await c.startBreath();
       if (!ok) _restoreOwedStop(key, mine, owed);
-      if (client != c) return;
+      if (client != c) return null;
       if (!ok) {
         message = 'The ring refused breathing mode.';
         notifyListeners();
-        return;
+        return false;
       }
     } catch (e) {
-      if (gen != _generation) return;
+      if (gen != _generation) return null;
       message = 'Breathing mode didn\'t start (${errorKind(e)}).';
       notifyListeners();
-      // The ring may have started without answering.
-      if (client == c) await _stop(c, _Sensor.breath);
-      return;
+      // The ring may have started without answering. The person hears of the failure now; no start until the stop ends.
+      if (client == c) {
+        stopping = true;
+        unawaited(
+          _stop(c, _Sensor.breath).whenComplete(() {
+            if (gen == _generation) _breathStarting = false;
+          }),
+        );
+      }
+      return false;
     } finally {
-      if (gen == _generation) _breathStarting = false;
+      if (!stopping && gen == _generation) _breathStarting = false;
     }
     message = null;
     breathRunning = true;
@@ -577,6 +630,7 @@ class RingController extends ChangeNotifier {
     });
     _breathStop = Timer(length, stopBreath);
     notifyListeners();
+    return true;
   }
 
   Future<void> stopBreath() async {

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../ring/ring_controller.dart';
 import '../ui/brand.dart';
 import '../ui/components.dart';
+import '../ui/haptics.dart';
 import '../ui/page.dart';
 
 /// Paced breathing (5.5 breaths/min: 5.5 s in, 5.5 s out) while the ring streams heart rate in breathing mode.
@@ -36,13 +37,20 @@ class _BreatheScreenState extends State<BreatheScreen> {
               ? PrimaryButton(
                   'End session',
                   icon: Icons.stop,
-                  onPressed: () => _key.currentState?.finish(),
+                  onPressed: () {
+                    Haptics.commit();
+                    _key.currentState?.finish();
+                  },
                 )
               : PrimaryButton(
                   'Start',
                   icon: Icons.play_arrow,
                   onPressed: ring.connected
-                      ? () => _key.currentState?.start()
+                      ? () {
+                          if (ring.breathStarting || ring.liveStarting) return;
+                          Haptics.commit();
+                          _key.currentState?.start();
+                        }
                       : null,
                 ),
         ],
@@ -80,7 +88,7 @@ class _BreatheState extends State<_Breathe>
   }
 
   Future<void> start() async {
-    await widget.ring.startBreath(_length);
+    if (await widget.ring.startBreath(_length) == false) Haptics.error();
     if (!widget.ring.breathRunning || !mounted) return;
     _started = DateTime.now();
     _anim.repeat();

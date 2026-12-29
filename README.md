@@ -37,6 +37,7 @@ The tests and the decoders share my understanding of what each byte means. If I 
 - Breathing rate. No byte that might be one ever held a plausible value, so Loophole doesn't show it or write it to Health Connect. The CSV has the raw byte as `byte_29`
 - The second temperature in history records. It equals the first in every record I have, so I don't know what it is
 - CSV export, the home-screen widget, reconnecting, and staying connected overnight
+- Haptics: a short buzz on choices, switches, start and stop, confirming "Forget this ring", the end of a pairing or a sync you started, and a start, mode change or SpO2 change the ring refused or didn't answer. Not felt on any phone yet
 - Accuracy of any reading against another device
 - Finish code and size from the serial number: the layout is inferred from one ring
 - What most event log labels mean (see `notes/protocol.md`)

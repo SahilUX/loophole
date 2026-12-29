@@ -8,6 +8,7 @@ import '../ring/ring_client.dart';
 import '../ring/ring_controller.dart';
 import '../ui/brand.dart';
 import '../ui/components.dart';
+import '../ui/haptics.dart';
 import '../ui/page.dart';
 
 /// "Ring ending 4F2A": the last four characters only, so the full Bluetooth name (which holds the hardware
@@ -124,6 +125,7 @@ class _PairScreenState extends State<PairScreen> {
   Future<void> _use() async {
     final r = _found[_picked];
     if (r == null) return;
+    Haptics.commit();
     setState(() => _connecting = true);
     await _scan?.cancel();
     if (kDemo) {
@@ -131,7 +133,7 @@ class _PairScreenState extends State<PairScreen> {
       seedDemo(widget.ring, scene: 'full');
       return;
     }
-    await widget.ring.choose(r);
+    await widget.ring.choose(r, onFirstConnect: Haptics.result);
   }
 
   @override
