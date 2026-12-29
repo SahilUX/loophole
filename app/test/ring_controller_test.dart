@@ -728,6 +728,32 @@ void main() {
       await ring.forget();
     });
 
+    test(
+      'a wrapped range whose second part is missing is a failed sync',
+      () async {
+        final a = storedRecord(65534), b = storedRecord(65535);
+        final c = storedRecord(0), d = storedRecord(1);
+        final store = MemoryStore();
+        final fake = FakeRing()
+          ..bounds = (65534, 1)
+          ..historyFrom[65534] = [a, b]
+          ..historyFrom[65535] = [b];
+        final ring = fakeController({'a': fake}, {'first': store});
+        await ring.choose(ringA);
+        await settle();
+        expect(store.kept, [a, b]);
+        expect(await ring.sync(), isFalse);
+        expect(ring.message, startsWith('Sync failed'));
+        expect(ring.records, unorderedEquals([a, b]));
+        fake.historyFrom[0] = [c, d];
+        expect(await ring.sync(), isTrue);
+        expect(fake.starts, [65534, 0, 65535, 0, 65535, 0]);
+        expect(ring.records, unorderedEquals([a, b, c, d]));
+        expect(store.kept, [a, b, c, d]);
+        await ring.forget();
+      },
+    );
+
     test('a message that appears during the sync stays', () async {
       final reply = Completer<List<Record>>();
       final ring = RingController()
