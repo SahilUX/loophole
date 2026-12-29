@@ -40,6 +40,9 @@ class FakeRing extends Fake implements RingClient {
   (int?, int?) bounds = (null, null);
   Future<List<Record>> history = Future.value(const []);
 
+  /// Replies by first index, for those that differ from [history].
+  final historyFrom = <int, List<Record>>{};
+
   /// The indexes that records were asked for from.
   final starts = <int>[];
   Future<List<LogEntry>> Function() log = () async => const [];
@@ -102,7 +105,8 @@ class FakeRing extends Fake implements RingClient {
   @override
   Future<List<Record>> records(int start) {
     starts.add(start);
-    return history;
+    final reply = historyFrom[start];
+    return reply == null ? history : Future.value(reply);
   }
 
   @override

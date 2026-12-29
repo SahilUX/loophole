@@ -382,6 +382,10 @@ class RingController extends ChangeNotifier {
         if (gen != _generation) return null;
         mergeRecords(records, added);
         _lastStored = got.last;
+        if (first != null && first > last && got.last.index == 0xFFFF) {
+          // The range goes on from 0, and that part didn't come.
+          throw TimeoutException('no history from 0');
+        }
       }
       // A message that appeared while syncing is about something else.
       if (gen == _generation && stopped && message == oldMessage) {
