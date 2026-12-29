@@ -41,9 +41,9 @@ The ring advertises as `UH_` plus 12 hex digits (GB, Log), and on mine they are 
 | Bytes | What it does | Source |
 | --- | --- | --- |
 | `04 <u16 index>` | History from that record on, up to seven records a reply | GB, Log |
-| `05` | Ring clock | GB, Log |
+| `05` | Ring clock. The app reads it at each sync and compares it with the phone's UTC time. Whether a ring's clock drifts is unknown, and the app's check has not been tried on a ring | GB, Log |
 | `07` / `08` | Oldest / newest record index | GB. No frames kept; the Android app's sync depends on them |
-| | The record index is a u16 that other projects (OpenStrap, Gadgetbridge) treat as wrapping, oldest > newest meaning wrapped. Not seen on a ring here. The Python tools now compute the history start modulo 65536; whether one `04` request streams across the wrap is unknown. GB also says a "soft reset" starts the index again at 1; not seen here either. | OpenStrap, GB |
+| | The record index is a u16 that other projects (OpenStrap, Gadgetbridge) treat as wrapping, oldest > newest meaning wrapped. Not seen on a ring here. The Python tools and the app now compute the history start modulo 65536; whether one `04` request streams across the wrap is unknown, so the app copes with either: if a reply stops at 65535, it asks for the rest from 0. GB also says a "soft reset" starts the index again at 1; not seen here either. The app asks for the last record it stored again and, if the reply has records but not that one, takes it as a reset and asks for everything from the oldest; neither has been tried on a ring. | OpenStrap, GB |
 | `09` | Oldest and newest record index in one reply | Log, Mac |
 | `0f 01`, `0f 04 <u16 start>` | Event log counts, event log pages | Log, Mac |
 | `14 01` | Minutes between history records | Log |
@@ -62,7 +62,7 @@ The ring advertises as `UH_` plus 12 hex digits (GB, Log), and on mine they are 
 
 Battery modes are pairs: Turbo is `d4` then `fc`, Chill is `d4` then `fb`, Critical is `d3` (Log, from switching modes in the official app).
 
-Loophole sends `74` and `91` again after reconnecting if a stop wasn't acknowledged. It does so to be safe: what the ring does when the link drops is Not kept.
+Loophole sends `74` and `91` again after reconnecting if a stop wasn't acknowledged. The app does the same with `53`, and sends an unacknowledged `53` or `74` again at the next sync. It does so to be safe: what the ring does when the link drops is Not kept.
 
 ### Never sent
 

@@ -1,6 +1,9 @@
-// Demo mode for screenshots and design checks on a simulator, where there is no ring and no Bluetooth.
-// Off unless the app is built with --dart-define=LOOPHOLE_DEMO=true. Every reading here is generated from a
-// fixed seed: none of it comes from a real ring, and nothing is stored or sent.
+// Generated readings, from a fixed seed: none of them comes from a real ring, and nothing is stored or sent.
+// Two things use them:
+// - "Try with sample data" on the pairing page of every build. It lasts until the person leaves it or the app
+//   restarts.
+// - Demo builds (--dart-define=LOOPHOLE_DEMO=true), for screenshots and design checks on a simulator, which
+//   start with them and never use Bluetooth.
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +13,7 @@ import 'ring/identity.dart';
 import 'ring/protocol.dart';
 import 'ring/ring_controller.dart';
 
+/// A demo build. False in the shipped app, also while it shows sample data ([RingController.demo]).
 const kDemo = bool.fromEnvironment('LOOPHOLE_DEMO');
 
 /// Which state to show: `full` (three weeks of nights), `learning` (two nights), `empty` (a new ring),
@@ -27,11 +31,12 @@ String demoScene = kDemoScene;
 const demoRingNames = ['UH_0000DEMO4F2A', 'UH_0000DEMO91C7'];
 
 /// Fill [ring] with generated readings for [scene] instead of loading or connecting.
-void seedDemo(RingController ring, {String? scene}) {
+/// [wholeDay]: see [demoRecords].
+void seedDemo(RingController ring, {String? scene, bool wholeDay = kDemo}) {
   scene ??= demoScene;
   if (scene.startsWith('pair')) return;
   ring
-    ..demo = true
+    ..enterDemo()
     ..ringId = 'demo'
     ..ringName = 'demo'
     ..link = scene == 'lost' ? LinkState.connecting : LinkState.connected
@@ -42,8 +47,6 @@ void seedDemo(RingController ring, {String? scene}) {
     ..identity = RingIdentity(finishCode: 'XX', size: 10)
     ..mode = BatteryMode.chill
     ..spo2On = false;
-  ring.records.clear(); // seeding twice (forget, then pair again) must not double the readings
-  ring.battery.clear();
   if (scene != 'lost') {
     ring.state = BatteryState(
       batteryPct: 72,
@@ -70,21 +73,24 @@ void seedDemo(RingController ring, {String? scene}) {
     'learning' => 2,
     _ => 21,
   };
-  ring.records.addAll(demoRecords(nights: nights));
-  ring.lastIndex = ring.records.isEmpty ? null : ring.records.last.index;
+  ring.records.addAll(demoRecords(nights: nights, wholeDay: wholeDay));
   ring.syncing = scene == 'syncing'; // the first sync, still running
   ring.demoReady();
 }
 
-/// One record every 5 minutes: [nights] nights and days before now, plus today so far.
+/// One record every 5 minutes: [nights] nights and days before now, plus today so far. [wholeDay] runs to
+/// mid-afternoon at any hour, so the screenshots of a demo build show a full night and part of a day.
 @visibleForTesting
-List<Record> demoRecords({required int nights, DateTime? now}) {
+List<Record> demoRecords({
+  required int nights,
+  DateTime? now,
+  bool wholeDay = kDemo,
+}) {
   final rnd = math.Random(7);
   final clock = now ?? DateTime.now();
   final today = DateTime(clock.year, clock.month, clock.day);
-  // Run to mid-afternoon even at night, so the screenshots show a full night and part of a day.
-  final afternoon = today.add(const Duration(hours: 15, minutes: 30));
-  final end = clock.isAfter(afternoon) ? clock : afternoon;
+  final afternoon = DateTime(clock.year, clock.month, clock.day, 15, 30);
+  final end = wholeDay && clock.isBefore(afternoon) ? afternoon : clock;
   final from = nights == 0
       ? today.add(const Duration(hours: 7))
       : today.subtract(Duration(days: nights)).add(const Duration(hours: 7));

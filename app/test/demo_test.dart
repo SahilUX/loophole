@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loophole/analysis/daily.dart';
 import 'package:loophole/demo.dart';
+import 'package:loophole/ring/protocol.dart';
 import 'package:loophole/ring/ring_controller.dart';
 
 void main() {
@@ -25,13 +26,58 @@ void main() {
     );
   });
 
-  test('seeding the demo twice does not double the readings', () {
+  test('sample readings end now, except in a demo build', () {
+    for (final hour in [0, 3, 9, 18]) {
+      final now = DateTime(2030, 3, 10, hour, 2);
+      DateTime last({required bool wholeDay}) =>
+          DateTime.fromMillisecondsSinceEpoch(
+            demoRecords(
+                  nights: 21,
+                  now: now,
+                  wholeDay: wholeDay,
+                ).last.timestamp *
+                1000,
+          );
+      expect(last(wholeDay: false), DateTime(2030, 3, 10, hour));
+      expect(
+        last(wholeDay: true),
+        hour < 15 ? DateTime(2030, 3, 10, 15, 25) : DateTime(2030, 3, 10, hour),
+      );
+    }
+    final ring = RingController();
+    seedDemo(ring, scene: 'full', wholeDay: false);
+    expect(
+      ring.records.last.timestamp,
+      lessThanOrEqualTo(DateTime.now().millisecondsSinceEpoch ~/ 1000),
+    );
+  });
+
+  test('seeding the demo twice starts afresh', () {
     final ring = RingController();
     seedDemo(ring, scene: 'full');
     final n = ring.records.length, b = ring.battery.length;
+    ring
+      ..events = demoEvents()
+      ..eventsLoading = true
+      ..eventsError = 'old'
+      ..liveHr = LiveHr(1, 60, 1, 1, 0, null)
+      ..breath = BreathSample(1, 60, 1, 1, 1, null)
+      ..message = 'old'
+      ..healthStatus = 'old'
+      ..syncing = true;
+    ring.breathHr.add((1, 60));
     seedDemo(ring, scene: 'full');
     expect(ring.records.length, n);
     expect(ring.battery.length, b);
+    expect(ring.events, isEmpty);
+    expect(ring.eventsLoading, isFalse);
+    expect(ring.eventsError, isNull);
+    expect(ring.liveHr, isNull);
+    expect(ring.breath, isNull);
+    expect(ring.breathHr, isEmpty);
+    expect(ring.message, isNull);
+    expect(ring.healthStatus, isNull);
+    expect(ring.syncing, isFalse);
   });
 
   testWidgets(
