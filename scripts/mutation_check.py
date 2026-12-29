@@ -18,6 +18,7 @@ HTML = "loophole_ring/web.html"
 CHECK = "scripts/check_public.py"
 COMPARE = "scripts/compare_captures.py"
 DART = "app/lib/ring/protocol.dart"
+HISTORY = "app/lib/ring/history.dart"
 BATTERY = "app/lib/analysis/battery.dart"
 
 PYTHON_BUGS = [
@@ -131,6 +132,11 @@ DART_BUGS = [
     (DART, "got opcode ${r.opcode}", "got ${hex(raw)} ${r.opcode}"),
     (DART, "{Op.eventLog, 0x10, 0x14, Op.debugPage}", "{Op.eventLog, 0x14, Op.debugPage}"),
     (DART, "{Op.eventLog, 0x10, 0x14, Op.debugPage}", "{Op.eventLog, 0x10, Op.debugPage}"),
+    (DART, "((resume - oldest) & 0xFFFF)", "(resume - oldest)"),
+    (DART, "((last - oldest) & 0xFFFF)", "(last - oldest)"),
+    (HISTORY, " || got.isEmpty) return got", ") return got"),
+    (HISTORY, " && r.timestamp == newest.timestamp", ""),
+    (HISTORY, "got.any((r) => r.index == 0xFFFF)", "got.isNotEmpty"),
     ("app/lib/ring/ring_controller.dart", "'Sync failed (${errorKind(e)}).'", "'Sync failed: $e'"),
     ("app/lib/ring/ring_controller.dart", "e.runtimeType.toString()", "e.toString()"),
     ("app/lib/ring/ring_controller.dart", "Can\\'t reach your ring", "Can\\'t reach $ringName"),

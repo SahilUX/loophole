@@ -32,16 +32,18 @@ The tests and the decoders share my understanding of what each byte means. If I 
 - iOS on a real device. The project builds; I have no record of running it. Apple Health isn't offered in the app yet. The iOS project now has the HealthKit entitlement and usage strings (for App Store upload), but the Apple Health switch stays off until it has been tried on a device
 - Health Connect export
 - Sending the clock, interval, sensor mode, battery mode, SpO2 and raw PPG commands from my own code. I have logs of the official app sending most of them, or used them while building and kept no record
+- The warning on Today when the ring's clock is more than two minutes away from the phone's. The app reads the clock at each sync; it never sets it
 - SpO2 readings. None of my records holds one
 - Breathing rate. No byte that might be one ever held a plausible value, so Loophole doesn't show it or write it to Health Connect. The CSV has the raw byte as `byte_29`
 - The second temperature in history records. It equals the first in every record I have, so I don't know what it is
 - CSV export, the home-screen widget, reconnecting, and staying connected overnight
+- Haptics: a short buzz on choices, switches, start and stop, confirming "Forget this ring", the end of a pairing or a sync you started, and a start, mode change or SpO2 change the ring refused or didn't answer. Not felt on any phone yet
 - Accuracy of any reading against another device
 - Finish code and size from the serial number: the layout is inferred from one ring
 - What most event log labels mean (see `notes/protocol.md`)
 - Any ring other than the Ring AIR, including Ultrahuman's newer Ring PRO. The app and tools list any ring whose Bluetooth name starts with `UH_`, so they may show a PRO, but whether it uses the same protocol is unknown
 
-Nothing automated covers Bluetooth or the screens.
+The automated tests build the app's screens with generated readings and a made-up ring. None of them uses real Bluetooth, a real ring or a phone.
 
 ## Where your data goes
 
@@ -87,9 +89,18 @@ The icon's source is `docs/app-icon/icon.svg` (repository root). `docs/app-icon/
 
 The look follows the 2026 redesign in `docs/redesign-2026.md`, with each platform's own navigation: the iOS tab bar and large titles on iPhone and iPad, Material's navigation bar and large app bar on Android. The type is Archivo, bundled in the app under the SIL Open Font License.
 
-### Demo mode
+### Sample data and demo mode
 
-`flutter run --dart-define=LOOPHOLE_DEMO=true` starts the app with generated readings (a fixed seed, not a real ring) and no Bluetooth or Health Connect writes. It exists for screenshots on a simulator. `--dart-define=LOOPHOLE_SCENE=` picks a state: `full` (default), `learning`, `empty`, `lost`, `pair`, `pair-none` or `pair-denied`. A normal build has demo mode off.
+**Sample data** is for looking round the app without a ring. "Try with sample data" on the pairing page opens the app with generated readings (a fixed seed, not a real ring), and "Leave sample data" at the end of the Ring page goes back to your saved ring, or to pairing if there is none. Today, Sleep, All nights, Trends, Day and Ring show a "Sample data" chip meanwhile. It uses no Bluetooth, stores no readings and asks for no permission, though the pairing page itself asks for Bluetooth when it opens. CSV export, the home-screen widget, Health Connect and running in the background are off. The app doesn't remember it: a restart goes back to normal. It has unit tests, but I haven't tried it on a phone.
+
+**Demo mode** is a separate build for screenshots on a simulator. `flutter run --dart-define=LOOPHOLE_DEMO=true` starts with the same generated readings, and no Bluetooth or Health Connect writes. It leaves out the chip and keeps the Ring page as it looks with a real ring. `--dart-define=LOOPHOLE_SCENE=` picks a state: `full` (default), `learning`, `empty`, `lost`, `pair`, `pair-none` or `pair-denied`. A normal build has demo mode off.
+
+One test needs a demo build, and is skipped otherwise:
+
+```
+cd app
+flutter test test/demo_build_test.dart --dart-define=LOOPHOLE_DEMO=true --dart-define=LOOPHOLE_SCENE=pair-denied
+```
 
 ## Python tools
 

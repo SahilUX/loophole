@@ -12,6 +12,7 @@ import '../ui/battery_sheet.dart';
 import '../ui/brand.dart';
 import '../ui/charts.dart';
 import '../ui/components.dart';
+import '../ui/haptics.dart';
 import '../ui/page.dart';
 import 'about_sheet.dart';
 import 'today_screen.dart' show LinkChip;
@@ -27,6 +28,8 @@ class RingScreen extends StatelessWidget {
     BatteryMode.chill: 'Chill on, Critical off.',
     BatteryMode.critical: 'Critical on. The ring may refuse live heart rate.',
   };
+
+  static const _sampleOff = 'Off with sample data';
 
   Future<void> _export(BuildContext context) async {
     final dir = await getTemporaryDirectory();
@@ -69,7 +72,17 @@ class RingScreen extends StatelessWidget {
       confirm: 'Forget',
       icon: Icons.link_off,
     );
-    if (ok) await ring.forget();
+    if (!ok) return;
+    Haptics.warning();
+    await ring.forget();
+  }
+
+  Future<void> _setMode(BatteryMode mode) async {
+    if (await ring.setMode(mode) == false) Haptics.error();
+  }
+
+  Future<void> _setSpo2(bool on) async {
+    if (await ring.setSpo2(on) == false) Haptics.error();
   }
 
   @override
@@ -80,6 +93,7 @@ class RingScreen extends StatelessWidget {
         final c = context.brand;
         final s = ring.state;
         final connected = ring.connected;
+        final sample = ring.sampleMode;
         final id = ring.identity;
         final details = [
           if (id?.finishCode != null) 'Finish ${id!.finishCode}',
@@ -91,7 +105,7 @@ class RingScreen extends StatelessWidget {
           PressFill(
             label: s == null
                 ? 'Ring battery details'
-                : 'Ring battery details: ${s.batteryPct}%, ${ring.batteryEstimate.label}, ${ring.link.name}',
+                : 'Ring battery details: ${s.batteryPct}%, ${ring.batteryEstimate.label}, ${ring.link.name}${sample ? ', sample data' : ''}',
             onTap: () => showBatterySheet(context, ring),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -114,7 +128,14 @@ class RingScreen extends StatelessWidget {
                           style: Txt.display(30, color: c.ink),
                         ),
                         const SizedBox(height: 10),
-                        LinkChip(link: ring.link),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 6,
+                          children: [
+                            LinkChip(link: ring.link),
+                            if (sample) const StatusChip('Sample data'),
+                          ],
+                        ),
                         const SizedBox(height: 10),
                         Text(
                           details.isEmpty
@@ -129,13 +150,17 @@ class RingScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (connected && ring.message != null) ...[
+            const SizedBox(height: 16),
+            ErrorBox(ring.message!),
+          ],
           const SectionHeading('Battery mode'),
           Segmented<BatteryMode>(
             values: BatteryMode.values,
             labels: const ['Turbo', 'Chill', 'Critical'],
             selected: ring.mode,
             expand: true,
-            onChanged: connected ? ring.setMode : null,
+            onChanged: connected ? _setMode : null,
           ),
           const SizedBox(height: 10),
           Text(
@@ -151,26 +176,26 @@ class RingScreen extends StatelessWidget {
                 title: 'Blood oxygen (SpO2)',
                 subtitle: 'Sends the command Gadgetbridge uses for SpO2 sensing. Untested here.',
                 value: ring.spo2On ?? false,
-                onChanged: connected && ring.spo2On != null
-                    ? ring.setSpo2
-                    : null,
+                onChanged: connected && ring.spo2On != null ? _setSpo2 : null,
               ),
               // Apple Health stays off until it has been tried on a device.
               if (Platform.isAndroid)
                 SwitchRow(
                   title: 'Health Connect',
-                  subtitle: ring.healthStatus ?? 'Writes heart rate, HRV, SpO2, steps and sleep, for other apps to use. Untested.',
-                  value: ring.healthOn,
-                  onChanged: ring.setHealth,
+                  subtitle: sample ? _sampleOff : ring.healthStatus ?? 'Writes heart rate, HRV, SpO2, steps and sleep, for other apps to use. Untested.',
+                  value: !sample && ring.healthOn,
+                  onChanged: sample ? null : ring.setHealth,
                 ),
               if (Platform.isAndroid)
                 SwitchRow(
                   title: 'Run in the background',
-                  subtitle: ring.backgroundAllowed == true
+                  subtitle: sample
+                      ? _sampleOff
+                      : ring.backgroundAllowed == true
                       ? 'Allowed by Android. Syncing overnight is untested.'
                       : 'Ask Android to let Loophole run with the screen off. Untested overnight.',
-                  value: ring.backgroundAllowed ?? false,
-                  onChanged: ring.backgroundAllowed == true
+                  value: !sample && (ring.backgroundAllowed ?? false),
+                  onChanged: sample || ring.backgroundAllowed == true
                       ? null
                       : (_) => ring.allowBackground(),
                 ),
@@ -204,16 +229,19 @@ class RingScreen extends StatelessWidget {
               ListRow(
                 leading: Icons.ios_share,
                 title: 'Export my data',
-                subtitle: ring.records.isEmpty
+                subtitle: sample
+                    ? _sampleOff
+                    : ring.records.isEmpty
                     ? 'No readings yet'
                     : '${ring.records.length} readings as a CSV file',
-                enabled: ring.records.isNotEmpty,
+                enabled: !sample && ring.records.isNotEmpty,
                 onTap: () => _export(context),
               ),
               if (Platform.isAndroid)
                 ListRow(
                   leading: Icons.widgets_outlined,
                   title: 'Add the home screen widget',
+                  enabled: !sample,
                   onTap: () async {
                     await ring.updateWidget(force: true);
                     await HomeWidget.requestPinWidget(
@@ -241,11 +269,18 @@ class RingScreen extends StatelessWidget {
             style: Txt.meta(color: c.mute),
           ),
           const SizedBox(height: 40),
-          DestructiveButton(
-            'Forget this ring',
-            icon: Icons.link_off,
-            onPressed: () => _forget(context),
-          ),
+          if (sample)
+            PrimaryButton(
+              'Leave sample data',
+              icon: Icons.logout,
+              onPressed: ring.leaveDemo,
+            )
+          else
+            DestructiveButton(
+              'Forget this ring',
+              icon: Icons.link_off,
+              onPressed: () => _forget(context),
+            ),
         ];
 
         return BrandPage(
@@ -269,13 +304,16 @@ class ActivityScreen extends StatefulWidget {
 
 class _ActivityScreenState extends State<ActivityScreen> {
   bool _all = false;
+  bool _asked = false; // the log is asked for after the first frame
 
   @override
   void initState() {
     super.initState();
     // After the first frame: loading notifies listeners, which can't happen mid-build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.ring.loadEvents();
+      if (!mounted) return;
+      _asked = true;
+      widget.ring.loadEvents();
     });
   }
 
@@ -294,6 +332,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   (_all || friendlyEvent(e.code) != null),
             )
             .toList();
+        final loading = ring.eventsLoading || !_asked;
         return BrandPage(
           title: 'Ring activity',
           children: [
@@ -309,9 +348,20 @@ class _ActivityScreenState extends State<ActivityScreen> {
               style: Txt.meta(color: c.mute),
             ),
             const SizedBox(height: 12),
-            if (ring.events.isEmpty)
-              const LoadingRows(count: 4, label: 'Reading the ring\'s log')
-            else if (evs.isEmpty)
+            if (ring.eventsError != null && !loading) ...[
+              ErrorBox(ring.eventsError!, onRetry: ring.loadEvents),
+              const SizedBox(height: 16),
+            ],
+            if (ring.events.isEmpty) ...[
+              if (loading)
+                const LoadingRows(count: 4, label: 'Reading the ring\'s log')
+              else if (ring.eventsError == null)
+                const EmptyState(
+                  icon: Icons.history,
+                  title: 'Nothing to show',
+                  message: 'The ring\'s log is empty.',
+                ),
+            ] else if (evs.isEmpty)
               const EmptyState(
                 icon: Icons.history,
                 title: 'Nothing to show',

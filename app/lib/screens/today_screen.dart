@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../analysis/daily.dart';
+import '../ring/clock.dart';
 import '../ring/ring_controller.dart';
 import '../ui/battery_sheet.dart';
 import '../ui/brand.dart';
 import '../ui/charts.dart';
 import '../ui/components.dart';
+import '../ui/haptics.dart';
 import '../ui/page.dart';
 import 'breathe_screen.dart';
 import 'day_screen.dart';
@@ -99,18 +101,21 @@ class TodayScreen extends StatelessWidget {
           onInfo: () => showRecoveryInfo(context),
         );
 
+        final clockNote = clockWarning(ring.clockOffset ?? 0);
+        Future<void> sync() async => Haptics.result(await ring.sync());
+
         return BrandPage(
           title: 'Today',
           maxWidth: 1040,
           // Always set, so the scroll view isn't rebuilt (and scrolled to the top) when the link changes.
           onRefresh: () async {
-            if (ring.connected) await ring.sync();
+            if (ring.connected) await sync();
           },
           action: BarAction(
             icon: Icons.sync,
             label: ring.syncing ? 'Syncing' : 'Sync now',
             busy: ring.syncing,
-            onPressed: ring.connected ? ring.sync : null,
+            onPressed: ring.connected ? sync : null,
           ),
           children: [
             Wrap(
@@ -119,6 +124,7 @@ class TodayScreen extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 LinkChip(link: ring.link),
+                if (ring.sampleMode) const StatusChip('Sample data'),
                 Text(
                   ring.records.isEmpty
                       ? 'No readings yet'
@@ -129,7 +135,14 @@ class TodayScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             if (ring.message != null) ...[
-              ErrorBox(ring.message!),
+              ErrorBox(
+                ring.message!,
+                onRetry: ring.connected && ring.syncRetries ? sync : null,
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (clockNote != null) ...[
+              Text(clockNote, style: Txt.body(color: c.mute)),
               const SizedBox(height: 16),
             ],
             if (ring.syncing && ring.records.isEmpty) ...[
@@ -444,6 +457,17 @@ class _LiveAndBattery extends StatelessWidget {
   const _LiveAndBattery({required this.ring});
   final RingController ring;
 
+  Future<void> _measure() async {
+    if (!ring.canStartSensor) return;
+    Haptics.commit();
+    if (await ring.startLiveHr() == false) Haptics.error();
+  }
+
+  void _stop() {
+    Haptics.commit();
+    ring.stopLiveHr();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.brand;
@@ -485,9 +509,9 @@ class _LiveAndBattery extends StatelessWidget {
               TextAction(
                 ring.liveRunning ? 'Stop' : 'Measure',
                 icon: ring.liveRunning ? Icons.stop : Icons.favorite_border,
-                onPressed: !ring.connected
-                    ? null
-                    : (ring.liveRunning ? ring.stopLiveHr : ring.startLiveHr),
+                onPressed: ring.liveRunning
+                    ? (ring.connected ? _stop : null)
+                    : (ring.canStartSensor ? _measure : null),
               ),
             ],
           ),
