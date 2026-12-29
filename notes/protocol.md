@@ -68,7 +68,7 @@ Loophole sends `74` and `91` again after reconnecting if a stop wasn't acknowled
 
 ### Never sent
 
-Setting the clock (`02`, GB), the sleep window (`0a`), clock management (`10`), airplane mode (`70`, GB), exercise mode on / off (`62` / `64`, GB code only), reset (`98`, GB), firmware update (`f0` and the MCUmgr service), removing bonds (`bf`), and anything I couldn't identify.
+Setting the clock (`02`, GB), the sleep window (`0a`), clock management (`10`), airplane mode (`70`, GB), exercise mode on / off (`62` / `64`, GB code; PR 7716 also saw the official app send `62`), reset (`98`, GB), firmware update (`f0` and the MCUmgr service), removing bonds (`bf`), and anything I couldn't identify.
 
 ## History record, 32 bytes
 
@@ -109,16 +109,17 @@ If byte 7 is a state code, records taken off the finger or while charging might 
 
 - **Live heart rate.** The official app's heart rate button sends `62 <u32 seconds>` with 90 s, and the ring stops by itself. `62` is also the workout command. The pull request doesn't say whether `52` / `53`, which Loophole sends, still work on this firmware. `62` stays on the never-sent list.
 - **Stopping.** The ring acknowledges `64` and `74` before it has left the mode. The pull request waits 2.5 s before the next start.
-- **Set time.** `02 <u32 time> 00 <i32 UTC offset in seconds>`, 10 bytes, on 02.01 and later. Loophole never sends `02`.
+- **Set time.** `02 <u32 time> 00 <i32 UTC offset in seconds>`, 10 bytes. Seen on 02.01.42.03; the pull request's code also uses it for later firmware. Loophole never sends `02`.
 - **End of history.** `04 13`, `04 0f` (nothing new) and `04 ee` all end a fetch.
 - **Battery state.** Its code takes 7 bytes for this characteristic, as GB does. Loophole accepts 7 or more, so on a ring that sends 7 the voltage and capacity would be missing, with no error.
-- **Record byte 6, SpO2.** The pull request accepts percentages from 70 to 100, and reads 0 or anything over 100 as no reading. It also leaves out records with movement, because about half of the percentages below 90 came with movement. The values were not checked against a medical oximeter. The official app doesn't send `d1` or `d2`, and what they do on this firmware isn't confirmed.
+- **Record byte 6, SpO2.** The pull request accepts percentages from 70 to 100, and reads 0 or anything over 100 as no reading. It also leaves out records with movement, where many of the low percentages turned up. Nothing was checked against a medical oximeter. The Loophole app is less strict: it accepts 1 to 100 and doesn't look at movement.
+- **SpO2 on / off.** The official app doesn't send `d1` or `d2`. What they do on this firmware isn't confirmed: the pull request's code says valid values kept coming after `d2`.
 - **Record byte 7, record type.** 1 regular, 4 a short burst with only a heart rate, 5 workout or live heart rate, 6 breathing, 10 no contact, 32 only before the ring was first worn (the author's guess), 100 charging.
-- **HRV.** Stored only at rest. In workout and breathing mode the ring repeats an old value.
+- **HRV.** The pull request keeps it only from regular records. During workouts and breathing sessions, it says, the HRV byte is left over from earlier.
 - **Record bytes 28 and 29.** 28 is SDNN, 29 is temperature quality, where `f0` means invalid.
-- **Off the finger.** On a dock that doesn't charge, the ring keeps writing records with a made-up heart rate. The pull request counts a still ring below 28 degrees Celsius as not worn.
+- **Off the finger.** Left on a dock without power, the ring still logs regular records, and their heart rate isn't real. The pull request uses temperature to catch them: it counts a still ring below 28 degrees Celsius as not worn. Its code describes charging and no-contact records as having no values.
 
-Loophole uses neither byte 7 nor byte 29 to judge a record. If these readings hold for my ring too, it could count records from a dock or a charger as worn, and take an old HRV value from a breathing session as new.
+Loophole judges a record by its heart rate, not by byte 7 or byte 29. If these readings hold for my ring too, it could count records from an unpowered dock as worn (neither byte would mark them), and take an old HRV value from a workout or breathing record as new.
 
 ## Live samples
 
