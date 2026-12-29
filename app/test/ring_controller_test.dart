@@ -133,7 +133,8 @@ void main() {
       await ring.startBreath(const Duration(minutes: 1));
       await t.pump(const Duration(seconds: 3));
       expect(ring.breathHr, isNotEmpty);
-      await ring.forget();
+      // Not awaited: clearing the widget needs real time, which a widget test doesn't have.
+      unawaited(ring.forget());
       await t.pump(const Duration(seconds: 5));
       expect(ring.breathRunning, isFalse);
       expect(ring.breath, isNull);
@@ -482,6 +483,32 @@ void main() {
         await ring.choose(ringA);
         await settle();
         expect(last.count('$sensor stop'), 0);
+        await ring.forget();
+      });
+
+      test('an old ring\'s stop does not end a start on the next', () async {
+        final oldStop = Completer<void>(), answer = Completer<void>();
+        final a = FakeRing()
+          ..silent.add('$sensor start')
+          ..held['$sensor stop'] = oldStop;
+        final b = FakeRing(deviceId: 'b')..held['$sensor start'] = answer;
+        final ring = fakeController({'a': a, 'b': b});
+        await ring.choose(ringA);
+        await settle();
+        await start(ring);
+        final forgotten = ring.forget();
+        await ring.choose(ringB);
+        await settle();
+        final next = start(ring);
+        a.silent.add('$sensor stop');
+        oldStop.complete();
+        await forgotten;
+        await settle();
+        expect(ring.canStartSensor, isFalse);
+        expect(ring.message, isNull);
+        answer.complete();
+        await next;
+        expect(running(ring), isTrue);
         await ring.forget();
       });
 
@@ -868,18 +895,34 @@ void main() {
     });
 
     testWidgets('Try again syncs and clears the message', (t) async {
-      final fake = FakeRing();
+      final fake = FakeRing()..silent.add('bounds');
       final ring = RingController()
         ..client = fake
-        ..link = LinkState.connected
-        ..message = 'Sync failed.';
+        ..link = LinkState.connected;
+      await ring.sync();
+      expect(ring.message, startsWith('Sync failed'));
+      fake.silent.clear();
       await _show(t, TodayScreen(ring: ring, openSleep: () {}));
       await t.ensureVisible(find.text('Try again'));
       await t.tap(find.text('Try again'));
       await t.pump(const Duration(milliseconds: 500));
       await t.pump();
-      expect(fake.count('bounds'), 1);
+      expect(fake.count('bounds'), 2);
       expect(find.byType(ErrorBox), findsNothing);
+    });
+
+    testWidgets('no Try again for what a sync does not retry', (t) async {
+      final fake = FakeRing()
+        ..silent.add('bounds')
+        ..refused.add('mode');
+      final ring = RingController()
+        ..client = fake
+        ..link = LinkState.connected;
+      await ring.sync();
+      await ring.setMode(BatteryMode.chill);
+      await _show(t, TodayScreen(ring: ring, openSleep: () {}));
+      expect(find.text('The ring refused that mode change.'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('no button while not connected', (t) async {
