@@ -51,6 +51,9 @@ class RingController extends ChangeNotifier {
   String? firmware;
   RingIdentity? identity;
   bool? spo2On;
+
+  /// The ring's clock minus the phone's, in seconds, at the last sync. Null if the ring didn't say.
+  int? clockOffset;
   List<LogEntry> events = const [];
   bool eventsLoading = false;
   String? eventsError;
@@ -200,6 +203,7 @@ class RingController extends ChangeNotifier {
     firmware = null;
     identity = null;
     spo2On = null;
+    clockOffset = null;
     battery.clear();
     events = const [];
     eventsLoading = false;
@@ -324,6 +328,9 @@ class RingController extends ChangeNotifier {
     notifyListeners();
     try {
       final stopped = await _sendOwedStops(c);
+      final offset = await _readClockOffset(c);
+      if (gen != _generation) return;
+      clockOffset = offset;
       final (first, last) = await c.historyBounds();
       if (last != null) {
         final got = await fetchHistory(
@@ -353,6 +360,16 @@ class RingController extends ChangeNotifier {
       }
     }
     if (healthOn && gen == _generation) await exportHealth();
+  }
+
+  /// Null when the ring doesn't say: that must not stop a sync.
+  Future<int?> _readClockOffset(RingClient c) async {
+    try {
+      final ring = await c.ringTime();
+      return ring - DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> setMode(BatteryMode m) async {

@@ -32,6 +32,7 @@ The tests and the decoders share my understanding of what each byte means. If I 
 - iOS on a real device. The project builds; I have no record of running it. Apple Health isn't offered in the app yet. The iOS project now has the HealthKit entitlement and usage strings (for App Store upload), but the Apple Health switch stays off until it has been tried on a device
 - Health Connect export
 - Sending the clock, interval, sensor mode, battery mode, SpO2 and raw PPG commands from my own code. I have logs of the official app sending most of them, or used them while building and kept no record
+- The warning on Today when the ring's clock is more than two minutes away from the phone's. The app reads the clock at each sync; it never sets it
 - SpO2 readings. None of my records holds one
 - Breathing rate. No byte that might be one ever held a plausible value, so Loophole doesn't show it or write it to Health Connect. The CSV has the raw byte as `byte_29`
 - The second temperature in history records. It equals the first in every record I have, so I don't know what it is
