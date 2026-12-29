@@ -7,6 +7,8 @@ What Loophole relies on. I worked it out with one Ultrahuman Ring AIR, in late O
 Each table says what a fact rests on:
 
 - **GB**: documented by [Gadgetbridge](https://gadgetbridge.org/internals/specifics/ultrahuman-protocol/) or in its code. Its page is for firmware 02.00.07.46. The firmware my logs came from isn't recorded here, so a difference between the two may only be a firmware difference. See [Credit](../README.md#credit).
+- **OpenStrap**: in the code of the [OpenStrap](https://github.com/OpenStrap) app or protocol package.
+- **PR 7716**: in the notes or code of [Gadgetbridge pull request 7716](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7716), from one author's ring on firmware 02.01.42.03. See "Outside readings from firmware 02.01" below.
 - **Log**: in a private Bluetooth log I still have, either the official app talking to my ring or my Mac doing so.
 - **Mac**: the part of those logs where my own code sent the command and the ring answered.
 - **Not kept**: I noted it while building and have nothing left to show for it.
@@ -32,7 +34,7 @@ The ring advertises as `UH_` plus 12 hex digits (GB, Log), and on mine they are 
 ## Framing
 
 - Byte 0 is the opcode. Integers are little-endian unless noted. Times are Unix seconds (GB, Log).
-- Replies: `opcode result detail payload crc`. Result `00` is success, `ee` no data, `ff` failure (GB); `13` ends history (Log). One other history reply, with result `0f`, appears 20 times across 9 of my logs; its meaning is unknown.
+- Replies: `opcode result detail payload crc`. Result `00` is success, `ee` no data, `ff` failure (GB); `13` ends history (Log). One other history reply, with result `0f`, appears 20 times across 9 of my logs; I don't know what it means (PR 7716: nothing new).
 - Stream frames: `opcode <u16 length> payload crc` (Log).
 - The CRC is CRC-16/CCITT-FALSE, little-endian, over the payload, which starts at byte 3. In replies to `79`, `0f`, `10` and `14` the header repeats a two-byte page or sub-command, so the payload starts at byte 5. With that, every reply and stream frame in my logs checks (Log). GB guessed a checksum; the 12 example replies on its page pass this CRC too (computed 2026-12-23, `02` and `70` included), so it also holds on that firmware.
 
@@ -92,12 +94,31 @@ What counts as a real reading is decided in `app/lib/ring/protocol.dart`, with t
 
 ### Outside readings of these bytes (not checked here)
 
-Two other projects read some of these bytes differently. I have not checked either against a log of mine, and neither changes what Loophole does.
+Other projects read some of these bytes differently. I have not checked them against a log of mine, and they don't change what Loophole does.
 
 - OpenStrap's protocol package ([`lib/src/ultrahuman.dart`](https://github.com/OpenStrap/protocol/blob/main/lib/src/ultrahuman.dart)) reads byte 7 as heart-rate quality or ring state. It treats 0, 1, 5, 6, 7, 9 and 11 as usable, and names 2 (live heart rate), 10 (no contact), 100 (charging) and 110 (charging, no contact) as not usable. It reads bytes 16-19 as ambient temperature, byte 28 as SDNN, and byte 29 as temperature quality, where 0 means do not use. That file's own header says none of its decoders has been checked against a real capture.
 - Gadgetbridge's `UltrahumanDeviceSupport.java` names byte 7 `recordType`.
 
 If byte 7 is a state code, records taken off the finger or while charging might be counted as worn today, because the app counts a record as worn from heart rate >= 25 alone. This is unchecked.
+
+- Gadgetbridge pull request 7716 has its own reading of bytes 6, 7, 28 and 29. See the next section.
+
+## Outside readings from firmware 02.01 (not checked here)
+
+[Gadgetbridge pull request 7716](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7716) on Codeberg (open and unmerged as of 2026-12-29) has protocol notes from captures of one Ring AIR on firmware 02.01.42.03, hardware R1.62.00.00. Its author says it was built largely with Claude Code and checked on that ring, and that these notes served as a cross check, so where the two agree they are not fully independent. I haven't checked any of it on my ring, and none of it changes what Loophole does or sends.
+
+- **Live heart rate.** The official app's heart rate button sends `62 <u32 seconds>` with 90 s, and the ring stops by itself. `62` is also the workout command. The pull request doesn't say whether `52` / `53`, which Loophole sends, still work on this firmware. `62` stays on the never-sent list.
+- **Stopping.** The ring acknowledges `64` and `74` before it has left the mode. The pull request waits 2.5 s before the next start.
+- **Set time.** `02 <u32 time> 00 <i32 UTC offset in seconds>`, 10 bytes, on 02.01 and later. Loophole never sends `02`.
+- **End of history.** `04 13`, `04 0f` (nothing new) and `04 ee` all end a fetch.
+- **Battery state.** Its code takes 7 bytes for this characteristic, as GB does. Loophole accepts 7 or more, so on a ring that sends 7 the voltage and capacity would be missing, with no error.
+- **Record byte 6, SpO2.** The pull request accepts percentages from 70 to 100, and reads 0 or anything over 100 as no reading. It also leaves out records with movement, because about half of the percentages below 90 came with movement. The values were not checked against a medical oximeter. The official app doesn't send `d1` or `d2`, and what they do on this firmware isn't confirmed.
+- **Record byte 7, record type.** 1 regular, 4 a short burst with only a heart rate, 5 workout or live heart rate, 6 breathing, 10 no contact, 32 only before the ring was first worn (the author's guess), 100 charging.
+- **HRV.** Stored only at rest. In workout and breathing mode the ring repeats an old value.
+- **Record bytes 28 and 29.** 28 is SDNN, 29 is temperature quality, where `f0` means invalid.
+- **Off the finger.** On a dock that doesn't charge, the ring keeps writing records with a made-up heart rate. The pull request counts a still ring below 28 degrees Celsius as not worn.
+
+Loophole uses neither byte 7 nor byte 29 to judge a record. If these readings hold for my ring too, it could count records from a dock or a charger as worn, and take an old HRV value from a breathing session as new.
 
 ## Live samples
 
@@ -164,5 +185,6 @@ Dash-separated. One segment looks like two letters for the finish plus two digit
 
 - Bytes 16 to 19, 28 and 29 of the history record: Gadgetbridge's reading or another?
 - What SpO2 looks like with sensing on.
+- Whether live heart rate with `52` still works on firmware 02.01.
 - The wear log and fault log contents.
 - What `59` returns, and byte 7 of a live sample.
