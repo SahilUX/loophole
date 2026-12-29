@@ -110,7 +110,13 @@ void main() {
       ).allMatches(text)) {
         expect(
           m[0],
-          anyOf(contains('records_'), contains('healthExportedUntil_')),
+          anyOf(
+            contains('records_'),
+            contains('healthExportedUntil_'),
+            contains('healthSleepUntil_'),
+            contains('healthSleepRefused_'),
+            contains('healthRingTag_'),
+          ),
           reason: f.path,
         );
       }

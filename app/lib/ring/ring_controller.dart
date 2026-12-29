@@ -765,12 +765,14 @@ class RingController extends ChangeNotifier {
     final gen = _generation;
     try {
       // A copy: the list is refilled when the ring changes.
-      final all = List.of(records);
-      final (n, skipped) = await HealthExport(ringName!).export(all);
+      final sent = await HealthExport(ringName!).export(List.of(records));
       if (gen != _generation) return;
-      healthStatus =
+      healthStatus = switch (sent) {
+        null => 'Permission not granted.',
+        (final n, final skipped) =>
           'Last sent ${DateTime.now().toString().substring(11, 16)}: $n new readings'
-          '${skipped > 0 ? ', $skipped skipped' : ''}';
+              '${skipped > 0 ? ', $skipped skipped' : ''}',
+      };
     } catch (e) {
       if (gen != _generation) return;
       healthStatus = 'Couldn\'t write to Health Connect (${errorKind(e)}).';
