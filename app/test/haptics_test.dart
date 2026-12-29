@@ -268,6 +268,33 @@ void main() {
       });
     }
 
+    for (final (button, sensor) in [('Measure', 'live'), ('Start', 'breath')]) {
+      testWidgets('$button is off until a failed start is stopped', (t) async {
+        final stop = Completer<void>();
+        final fake = FakeRing()
+          ..silent.add('$sensor start')
+          ..held['$sensor stop'] = stop;
+        final ring = RingController()..client = fake;
+        await _show(
+          t,
+          button == 'Start'
+              ? BreatheScreen(ring: ring)
+              : TodayScreen(ring: ring, openSleep: () {}),
+        );
+        bool enabled() => t
+            .getSemantics(find.bySemanticsLabel(button))
+            .flagsCollection
+            .isEnabled
+            .toBoolOrNull()!;
+        expect(enabled(), isTrue);
+        await _tap(t, find.text(button));
+        expect(enabled(), isFalse);
+        stop.complete();
+        await _wait(t);
+        expect(enabled(), isTrue);
+      });
+    }
+
     testWidgets('Start is ignored while live heart rate is starting', (
       t,
     ) async {
@@ -318,7 +345,8 @@ void main() {
         await _wait(t);
         expect(played, [_commit, works ? _success : _error]);
         await t.pumpWidget(const SizedBox());
-        await ring.forget();
+        // Not awaited: clearing the widget needs real time, which a widget test doesn't have.
+        unawaited(ring.forget());
         await t.pump(const Duration(seconds: 6)); // the wait before a retry
       });
     }
