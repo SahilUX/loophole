@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loophole/analysis/daily.dart';
 import 'package:loophole/demo.dart';
+import 'package:loophole/ring/protocol.dart';
 import 'package:loophole/ring/ring_controller.dart';
 
 void main() {
@@ -25,13 +26,32 @@ void main() {
     );
   });
 
-  test('seeding the demo twice does not double the readings', () {
+  test('seeding the demo twice starts afresh', () {
     final ring = RingController();
     seedDemo(ring, scene: 'full');
     final n = ring.records.length, b = ring.battery.length;
+    ring
+      ..events = demoEvents()
+      ..eventsLoading = true
+      ..eventsError = 'old'
+      ..liveHr = LiveHr(1, 60, 1, 1, 0, null)
+      ..breath = BreathSample(1, 60, 1, 1, 1, null)
+      ..message = 'old'
+      ..healthStatus = 'old'
+      ..syncing = true;
+    ring.breathHr.add((1, 60));
     seedDemo(ring, scene: 'full');
     expect(ring.records.length, n);
     expect(ring.battery.length, b);
+    expect(ring.events, isEmpty);
+    expect(ring.eventsLoading, isFalse);
+    expect(ring.eventsError, isNull);
+    expect(ring.liveHr, isNull);
+    expect(ring.breath, isNull);
+    expect(ring.breathHr, isEmpty);
+    expect(ring.message, isNull);
+    expect(ring.healthStatus, isNull);
+    expect(ring.syncing, isFalse);
   });
 
   testWidgets(

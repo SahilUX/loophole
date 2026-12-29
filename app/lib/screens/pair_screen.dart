@@ -16,8 +16,16 @@ String ringSuffix(String name) =>
     'Ring ending ${name.length <= 4 ? name : name.substring(name.length - 4)}';
 
 class PairScreen extends StatefulWidget {
-  const PairScreen({super.key, required this.ring});
+  /// Tests pass their own [ensurePermissions] and [scan]: no system prompt, no Bluetooth.
+  const PairScreen({
+    super.key,
+    required this.ring,
+    this.ensurePermissions = RingController.ensurePermissions,
+    this.scan = scanRings,
+  });
   final RingController ring;
+  final Future<bool> Function() ensurePermissions;
+  final Stream<FoundRing> Function() scan;
 
   @override
   State<PairScreen> createState() => _PairScreenState();
@@ -35,6 +43,9 @@ class _PairScreenState extends State<PairScreen> {
   String? _picked;
   bool _waitedLong = false, _connecting = false;
 
+  /// Goes up when the page starts over or is left. Work that began under an older number must stop.
+  int _run = 0;
+
   @override
   void initState() {
     super.initState();
@@ -42,7 +53,9 @@ class _PairScreenState extends State<PairScreen> {
   }
 
   Future<void> _start() async {
+    final run = ++_run;
     await _scan?.cancel();
+    if (run != _run) return;
     _patience?.cancel();
     setState(() {
       _found.clear();
@@ -53,7 +66,8 @@ class _PairScreenState extends State<PairScreen> {
     });
     final denied = kDemo
         ? demoScene == 'pair-denied' && !_demoAllowed
-        : !await RingController.ensurePermissions();
+        : !await widget.ensurePermissions();
+    if (run != _run) return;
     if (denied) {
       setState(() => _problem = _Problem.denied);
       return;
@@ -73,7 +87,7 @@ class _PairScreenState extends State<PairScreen> {
               i.isEven ? -58 : -77,
             ),
           ).take(2)
-        : scanRings();
+        : widget.scan();
     _scan = stream.listen(
       (r) => setState(() {
         _found[r.id] = r;
@@ -84,6 +98,27 @@ class _PairScreenState extends State<PairScreen> {
         _error = 'Scan failed (${errorKind(e)}).';
       }),
     );
+  }
+
+  Future<void> _allow() async {
+    if (kDemo) {
+      // Demo: pretend permission was granted; never ask the system.
+      _demoAllowed = true;
+      await _start();
+      return;
+    }
+    final run = _run;
+    final allowed = await widget.ensurePermissions();
+    if (run != _run) return;
+    if (!allowed) await openAppSettings();
+    if (run == _run) await _start();
+  }
+
+  void _trySample() {
+    _run++;
+    unawaited(_scan?.cancel());
+    _patience?.cancel();
+    seedDemo(widget.ring, scene: 'full');
   }
 
   Future<void> _use() async {
@@ -101,6 +136,7 @@ class _PairScreenState extends State<PairScreen> {
 
   @override
   void dispose() {
+    _run++;
     _scan?.cancel();
     _patience?.cancel();
     super.dispose();
@@ -120,18 +156,7 @@ class _PairScreenState extends State<PairScreen> {
           PrimaryButton(
             'Allow Bluetooth',
             icon: Icons.bluetooth,
-            onPressed: () async {
-              if (kDemo) {
-                // Demo: pretend permission was granted; never ask the system.
-                _demoAllowed = true;
-                await _start();
-                return;
-              }
-              if (!await RingController.ensurePermissions()) {
-                await openAppSettings();
-              }
-              await _start();
-            },
+            onPressed: _allow,
           )
         else
           PrimaryButton(
@@ -145,6 +170,10 @@ class _PairScreenState extends State<PairScreen> {
           'Scan again',
           icon: Icons.refresh,
           onPressed: _connecting ? null : _start,
+        ),
+        TextAction(
+          'Try with sample data',
+          onPressed: _connecting ? null : _trySample,
         ),
       ],
       children: [
