@@ -26,7 +26,7 @@ Future<void> _pump(
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
   final ring = paired ?? RingController();
-  if (paired == null) seedDemo(ring, scene: scene);
+  if (paired == null) seedDemo(ring, scene: scene, wholeDay: true);
   await t.pumpWidget(LoopholeApp(ring: ring, appearance: Appearance()));
   await t.pump(const Duration(milliseconds: 300));
 }
