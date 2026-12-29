@@ -34,7 +34,7 @@ The ring advertises as `UH_` plus 12 hex digits (GB, Log), and on mine they are 
 ## Framing
 
 - Byte 0 is the opcode. Integers are little-endian unless noted. Times are Unix seconds (GB, Log).
-- Replies: `opcode result detail payload crc`. Result `00` is success, `ee` no data, `ff` failure (GB); `13` ends history (Log). One other history reply, with result `0f`, appears 20 times across 9 of my logs; I don't know what it means (PR 7716: nothing new).
+- Replies: `opcode result detail payload crc`. Result `00` is success, `ee` no data, `ff` failure (GB); `13` ends history (Log). One other history reply, with result `0f`, appears 20 times across 9 of my logs; I don't know what it means. PR 7716 reads it as "nothing new".
 - Stream frames: `opcode <u16 length> payload crc` (Log).
 - The CRC is CRC-16/CCITT-FALSE, little-endian, over the payload, which starts at byte 3. In replies to `79`, `0f`, `10` and `14` the header repeats a two-byte page or sub-command, so the payload starts at byte 5. With that, every reply and stream frame in my logs checks (Log). GB guessed a checksum; the 12 example replies on its page pass this CRC too (computed 2026-12-23, `02` and `70` included), so it also holds on that firmware.
 
@@ -117,9 +117,9 @@ If byte 7 is a state code, records taken off the finger or while charging might 
 - **Record byte 7, record type.** 1 regular, 4 a short burst with only a heart rate, 5 workout or live heart rate, 6 breathing, 10 no contact, 32 only before the ring was first worn (the author's guess), 100 charging.
 - **HRV.** The pull request keeps it only from regular records. During workouts and breathing sessions, it says, the HRV byte is left over from earlier.
 - **Record bytes 28 and 29.** 28 is SDNN, 29 is temperature quality, where `f0` means invalid.
-- **Off the finger.** Left on a dock without power, the ring still logs regular records, and their heart rate isn't real. The pull request uses temperature to catch them: it counts a still ring below 28 degrees Celsius as not worn. Its code describes charging and no-contact records as having no values.
+- **Off the finger.** Left on a dock without power, the ring still logs regular records whose heart rate isn't real, by the pull request's account, and its author saw them counted as sleep. It uses temperature to catch them: it counts a still ring below 28 degrees Celsius as not worn. Its code describes charging and no-contact records as having no values.
 
-Loophole judges a record by its heart rate, not by byte 7 or byte 29. If these readings hold for my ring too, it could count records from an unpowered dock as worn (neither byte would mark them), and take an old HRV value from a workout or breathing record as new.
+Loophole judges a record by its heart rate, not by byte 7 or byte 29. If these readings hold for my ring too, it could count records from an unpowered dock as worn, or as sleep (neither byte would mark them), and take an old HRV value from a workout or breathing record as new.
 
 ## Live samples
 
