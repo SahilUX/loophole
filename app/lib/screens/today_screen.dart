@@ -129,7 +129,10 @@ class TodayScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             if (ring.message != null) ...[
-              ErrorBox(ring.message!),
+              ErrorBox(
+                ring.message!,
+                onRetry: ring.connected ? ring.sync : null,
+              ),
               const SizedBox(height: 16),
             ],
             if (ring.syncing && ring.records.isEmpty) ...[
