@@ -45,6 +45,8 @@ cd app && flutter build apk --release
 
 `flutter build ios --no-codesign` builds iOS without signing. For a signed iOS build, copy `app/ios/Flutter/Signing.example.xcconfig` to `Signing.local.xcconfig` (gitignored) and add your team ID. The Dart SDK is `^3.13.7` (`app/pubspec.yaml`).
 
+Every pull request and every push to `main` runs `.github/workflows/checks.yml` on GitHub's runners: the Python tests, `check_public.py`, the Dart format check, `flutter analyze`, `flutter test`, the demo-build test and a release APK. On `main` the APK is kept for one day, unsigned; it is not a release. The mutation check isn't part of it. Actions stay pinned to commits, and the workflow gets no secrets.
+
 Before a release, run `check_public.py`, `compare_captures.py <your captures folder>` and `mutation_check.py`.
 
 ## Conventions
