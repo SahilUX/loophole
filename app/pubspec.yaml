@@ -40,7 +40,7 @@ dependencies:
   path_provider: ^2.1.6
   fl_chart: ^1.3.0
   share_plus: ^13.3.1
-  health: ^13.3.2
+  health: ^14.0.0
   home_widget: ^0.10.0
   # Opens the website, GitHub, the privacy page and a feedback mail in the browser or mail app (About).
   # The app itself still makes no network call.

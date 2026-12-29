@@ -1,7 +1,9 @@
-// Writes ring readings to Health Connect, so other apps can use them. Untested. Not offered on iOS: Apple Health needs
-// an entitlement this project doesn't have yet.
+// Writes ring readings to Health Connect, so other apps can use them. Untested. Not offered on iOS: Apple Health
+// stays off until it has been tried on a device.
 // Write-only: Loophole never reads other apps' health data. No breathing rate: the byte that might hold it isn't
 // understood (notes/protocol.md).
+import 'dart:math' as math;
+
 import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,12 +19,14 @@ const healthTypes = [
 ];
 
 class HealthExport {
-  HealthExport(this.ringName);
+  HealthExport(this.ringName, {Health? health}) : _health = health ?? Health();
   final String ringName;
-  final _health = Health();
+  final Health _health;
   bool _configured = false;
 
-  String get _key => 'healthExportedUntil_$ringName';
+  /// Older versions kept one marker for all types.
+  String get _oldKey => 'healthExportedUntil_$ringName';
+  String _key(HealthDataType t) => '${_oldKey}_${t.name}';
 
   Future<void> _configure() async {
     if (_configured) return;
@@ -54,15 +58,23 @@ class HealthExport {
         false;
   }
 
-  /// Write everything newer than the last export. Returns (written, skipped) data points.
+  /// Write everything newer than the last export. Returns (written, skipped) data points. Each type has its own
+  /// marker. If all points of a type were skipped, as when its permission is missing, the next export tries them
+  /// again; otherwise the skipped ones are left out for good.
   Future<(int, int)> export(List<Record> records) async {
     await _configure();
     final prefs = await SharedPreferences.getInstance();
-    final since = prefs.getInt(_key) ?? 0;
-    final fresh = records.where((r) => r.timestamp > since).toList()
+    if (records.isEmpty) return (0, 0);
+    final all = List.of(records)
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    if (fresh.isEmpty) return (0, 0);
+    final newest = all.last.timestamp;
+    final since = {
+      for (final t in healthTypes)
+        t: prefs.getInt(_key(t)) ?? prefs.getInt(_oldKey) ?? 0,
+    };
+    bool isNew(Record r, HealthDataType t) => r.timestamp > since[t]!;
     var n = 0, skipped = 0;
+    final written = <HealthDataType>{}, refused = <HealthDataType>{};
     Future<void> put(
       double v,
       HealthDataType t,
@@ -77,29 +89,35 @@ class HealthExport {
           endTime: end ?? start,
         )) {
           n++;
+          written.add(t);
+          return;
         }
+        // Health Connect refused the value, or the permission is missing.
       } on Exception {
-        skipped++; // one bad point shouldn't stop the export
+        // One bad point shouldn't stop the export.
       }
+      skipped++;
+      refused.add(t);
     }
 
     int? prevTs;
-    for (final r in fresh) {
+    for (final r in all) {
       final at = DateTime.fromMillisecondsSinceEpoch(r.timestamp * 1000);
-      if (r.validHr != null) {
+      if (r.validHr != null && isNew(r, HealthDataType.HEART_RATE)) {
         await put(r.validHr!.toDouble(), HealthDataType.HEART_RATE, at);
       }
-      if (r.validHrv != null) {
+      if (r.validHrv != null &&
+          isNew(r, HealthDataType.HEART_RATE_VARIABILITY_RMSSD)) {
         await put(
           r.validHrv!.toDouble(),
           HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
           at,
         );
       }
-      if (r.validSpo2 != null) {
+      if (r.validSpo2 != null && isNew(r, HealthDataType.BLOOD_OXYGEN)) {
         await put(r.validSpo2!.toDouble(), HealthDataType.BLOOD_OXYGEN, at);
       }
-      if (r.steps > 0) {
+      if (r.steps > 0 && isNew(r, HealthDataType.STEPS)) {
         // steps were counted since the previous record (at most 10 minutes back)
         final from =
             prevTs != null &&
@@ -118,16 +136,20 @@ class HealthExport {
     }
 
     // Sleep: nights that ended after the last export.
-    final lastDay = DateTime.fromMillisecondsSinceEpoch(
-      fresh.last.timestamp * 1000,
-    );
+    final sleepSince = since[HealthDataType.SLEEP_SESSION]!;
+    final firstNew = all.where((r) => r.timestamp > sleepSince).firstOrNull;
+    final lastDay = DateTime.fromMillisecondsSinceEpoch(newest * 1000);
     for (
-      var d = DateTime.fromMillisecondsSinceEpoch(fresh.first.timestamp * 1000);
+      var d = firstNew == null
+          ? lastDay.add(
+              const Duration(days: 1),
+            ) // no new readings, no new night
+          : DateTime.fromMillisecondsSinceEpoch(firstNew.timestamp * 1000);
       !d.isAfter(lastDay);
       d = d.add(const Duration(days: 1))
     ) {
       final s = estimateSleep(records, DateTime(d.year, d.month, d.day));
-      if (s != null && s.end > since && s.end <= fresh.last.timestamp - 3600) {
+      if (s != null && s.end > sleepSince && s.end <= newest - 3600) {
         // only nights that are over (an hour without sleep after the end)
         await put(
           s.duration.inMinutes.toDouble(),
@@ -137,7 +159,12 @@ class HealthExport {
         );
       }
     }
-    await prefs.setInt(_key, fresh.last.timestamp);
+    for (final t in healthTypes) {
+      if (written.contains(t) || !refused.contains(t)) {
+        // The newest reading can be older than one sent before.
+        await prefs.setInt(_key(t), math.max(since[t]!, newest));
+      }
+    }
     return (n, skipped);
   }
 }

@@ -178,7 +178,7 @@ class RingScreen extends StatelessWidget {
                 value: ring.spo2On ?? false,
                 onChanged: connected && ring.spo2On != null ? _setSpo2 : null,
               ),
-              // Apple Health needs an entitlement this project doesn't have yet.
+              // Apple Health stays off until it has been tried on a device.
               if (Platform.isAndroid)
                 SwitchRow(
                   title: 'Health Connect',
