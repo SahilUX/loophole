@@ -14,6 +14,7 @@ import '../data/record_store.dart';
 import '../analysis/daily.dart';
 import '../demo.dart';
 import '../ui/widget_image.dart';
+import 'history.dart';
 import 'identity.dart';
 import 'protocol.dart';
 import 'ring_client.dart';
@@ -46,8 +47,7 @@ class RingController extends ChangeNotifier {
   bool liveRunning = false;
   bool syncing = false;
   String? message;
-  final List<Record> records = [];
-  int? lastIndex;
+  final List<Record> records = []; // sorted by timestamp
 
   /// Demo mode (lib/demo.dart): generated readings, no Bluetooth. Never set in a normal build.
   bool demo = false;
@@ -68,6 +68,10 @@ class RingController extends ChangeNotifier {
   bool _stopped = false;
   RecordStore? _store;
 
+  /// The last record fetched and stored, where the next sync resumes. [records] is sorted by time, so its last one can
+  /// be another.
+  Record? _lastStored;
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     ringId = prefs.getString('ringId');
@@ -78,16 +82,13 @@ class RingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load the stored history for the current ring; the newest stored index is where the next sync resumes.
+  /// Load the stored history for the current ring.
   Future<void> _openStore() async {
     _store = await RecordStore.open(ringName!);
-    records
-      ..clear()
-      ..addAll(await _store!.load())
-      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    lastIndex = records.isEmpty
-        ? null
-        : records.map((r) => r.index).reduce((a, b) => a > b ? a : b);
+    final stored = await _store!.load();
+    _lastStored = stored.lastOrNull;
+    records.clear();
+    mergeRecords(records, stored);
   }
 
   static Future<bool> ensurePermissions() async {
@@ -207,22 +208,17 @@ class RingController extends ChangeNotifier {
     try {
       final (first, last) = await c.historyBounds();
       if (last != null) {
-        // First sync: everything the ring still holds. After that, only what's new. If the ring's index went
-        // backwards (it was reset), start again from its oldest record.
-        final resume = lastIndex != null && lastIndex! <= last
-            ? lastIndex! + 1
-            : null;
-        final start = resume ?? (first ?? 0);
-        if (start <= last) {
-          final got = await c.records(start);
-          records
-            ..addAll(got)
-            ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-          if (got.isNotEmpty) {
-            lastIndex = got.map((r) => r.index).reduce((a, b) => a > b ? a : b);
-            await _store?.append(got);
-          }
-        }
+        final got = await fetchHistory(
+          newest: _lastStored,
+          first: first,
+          last: last,
+          request: c.records,
+        );
+        final added = newRecords(records, got);
+        // Stored first: if that fails, they must not look stored, or they are never asked for again.
+        if (added.isNotEmpty) await _store?.append(added);
+        mergeRecords(records, added);
+        _lastStored = got.lastOrNull ?? _lastStored;
       }
     } catch (e) {
       message = 'Sync failed (${errorKind(e)}).';

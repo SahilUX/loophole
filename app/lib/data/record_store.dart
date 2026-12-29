@@ -7,12 +7,12 @@ import 'package:path_provider/path_provider.dart';
 import '../ring/protocol.dart';
 
 class RecordStore {
-  RecordStore._(this._file);
+  RecordStore(this._file);
   final File _file;
 
   static Future<RecordStore> open(String ringName) async {
     final dir = await getApplicationSupportDirectory();
-    return RecordStore._(File('${dir.path}/records_$ringName.jsonl'));
+    return RecordStore(File('${dir.path}/records_$ringName.jsonl'));
   }
 
   static List<Object?> _encode(Record r) => [
@@ -45,18 +45,20 @@ class RecordStore {
     byte29: a[11] as int,
   );
 
+  /// The records in the order they were stored, so the last one is where the next sync resumes. A record can be there
+  /// more than once, after a write that failed halfway or from an older version.
   Future<List<Record>> load() async {
     if (!await _file.exists()) return [];
-    final out = <Record>[];
+    final stored = <Record>[];
     for (final line in await _file.readAsLines()) {
       if (line.isEmpty) continue;
       try {
-        out.add(_decode(jsonDecode(line) as List<dynamic>));
+        stored.add(_decode(jsonDecode(line) as List<dynamic>));
       } on Object {
         // skip a torn last line from an interrupted write
       }
     }
-    return out;
+    return stored;
   }
 
   Future<void> append(Iterable<Record> records) async {

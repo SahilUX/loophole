@@ -71,7 +71,6 @@ void seedDemo(RingController ring, {String? scene}) {
     _ => 21,
   };
   ring.records.addAll(demoRecords(nights: nights));
-  ring.lastIndex = ring.records.isEmpty ? null : ring.records.last.index;
   ring.syncing = scene == 'syncing'; // the first sync, still running
   ring.demoReady();
 }
