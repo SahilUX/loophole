@@ -2,6 +2,8 @@
 // stays off until it has been tried on a device.
 // Write-only: Loophole never reads other apps' health data. No breathing rate: the byte that might hold it isn't
 // understood (notes/protocol.md).
+import 'dart:math' as math;
+
 import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -159,7 +161,8 @@ class HealthExport {
     }
     for (final t in healthTypes) {
       if (written.contains(t) || !refused.contains(t)) {
-        await prefs.setInt(_key(t), newest);
+        // The newest reading can be older than one sent before.
+        await prefs.setInt(_key(t), math.max(since[t]!, newest));
       }
     }
     return (n, skipped);
